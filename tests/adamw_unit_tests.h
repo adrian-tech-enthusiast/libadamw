@@ -13,6 +13,6 @@
  * @return int
  *   Returns EXIT_SUCCESS if every check passes, otherwise EXIT_FAILURE.
  */
-int run_adamw_unit_tests();
+int run_adamw_unit_tests(void);
 
 #endif // ADAMW_UNIT_TESTS_H
