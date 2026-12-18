@@ -54,7 +54,7 @@ fi
 
 # Compile the test app with the static analyzer, linking the math library for
 # sqrt and pow; -Werror fails the build on any analyzer report.
-gcc -O3 -march="$TARGET" -ffp-contract=off -g -fpic -Wall -Werror -pedantic-errors $FAMILY_WARNING_FLAGS -fanalyzer -o "$BASE_BUILD_PATH/$BASE_NAME.app" $files_to_compile -lm;
+gcc -O3 -march="$TARGET" -ffp-contract=off -g -fpic -Wall -Werror -pedantic-errors -std=c11 $FAMILY_WARNING_FLAGS -fanalyzer -o "$BASE_BUILD_PATH/$BASE_NAME.app" $files_to_compile -lm;
 if [ $? -ne 0 ]; then
   echo "Compile Failed! The static analyzer may have reported a problem.";
   exit 1;

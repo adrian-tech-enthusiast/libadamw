@@ -58,7 +58,7 @@ fi
 
 # Compile the test app for the portable target, without the sanitizers, linking
 # the math library for sqrt and pow.
-gcc -O3 -march="$TARGET" -ffp-contract=off -g -fpic -Wall -Werror -pedantic-errors $FAMILY_WARNING_FLAGS -o "$BASE_BUILD_PATH/$BASE_NAME.app" $files_to_compile -lm;
+gcc -O3 -march="$TARGET" -ffp-contract=off -g -fpic -Wall -Werror -pedantic-errors -std=c11 $FAMILY_WARNING_FLAGS -o "$BASE_BUILD_PATH/$BASE_NAME.app" $files_to_compile -lm;
 if [ $? -ne 0 ]; then
   echo "Compile Failed!";
   exit 1;
