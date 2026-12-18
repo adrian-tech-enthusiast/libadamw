@@ -21,7 +21,7 @@
  * @return int
  *   Returns EXIT_SUCCESS if every check passes, otherwise EXIT_FAILURE.
  */
-static int check_adamw_state_create_validation() {
+static int check_adamw_state_create_validation(void) {
   int failures = 0;
 
   // Invalid arguments give no state.
@@ -119,7 +119,7 @@ static double expected_step_two_adam_step(double step_one_gradient, double step_
  * @return int
  *   Returns EXIT_SUCCESS if every check passes, otherwise EXIT_FAILURE.
  */
-static int check_adamw_step_known_answer() {
+static int check_adamw_step_known_answer(void) {
   // A 2-value block with the parameters (1, -2), the learning rate 0.1 and
   // the weight decay 0.01, stepped twice with the gradients (0.5, 2) and
   // (-0.25, 1). Every expected value below is computed by hand from the
@@ -197,7 +197,7 @@ static int check_adamw_step_known_answer() {
  * @return int
  *   Returns EXIT_SUCCESS if every check passes, otherwise EXIT_FAILURE.
  */
-static int check_adamw_step_weight_decay_only() {
+static int check_adamw_step_weight_decay_only(void) {
   // A 2-value block with the parameters (2, -0.5), the learning rate 0.1 and
   // the weight decay 0.01, stepped twice with a zero gradient: the moments
   // stay at zero and only the decay moves the parameters, each step by the
@@ -241,7 +241,7 @@ static int check_adamw_step_weight_decay_only() {
  * @return int
  *   Returns EXIT_SUCCESS if every check passes, otherwise EXIT_FAILURE.
  */
-static int check_adamw_step_zero_gradient_zero_decay() {
+static int check_adamw_step_zero_gradient_zero_decay(void) {
   // The boundary: with a zero gradient and no weight decay, every term of
   // the update is zero, so the parameters must not move at all, bit for
   // bit.
@@ -275,7 +275,7 @@ static int check_adamw_step_zero_gradient_zero_decay() {
  * @return int
  *   Returns EXIT_SUCCESS if every check passes, otherwise EXIT_FAILURE.
  */
-static int check_adamw_step_determinism() {
+static int check_adamw_step_determinism(void) {
   // Two states over the same block, stepped three times with the same
   // parameters and the same gradient sequence.
   const int step_count = 3;
@@ -325,7 +325,7 @@ static int check_adamw_step_determinism() {
  * @return int
  *   Returns EXIT_SUCCESS if every check passes, otherwise EXIT_FAILURE.
  */
-static int check_adamw_step_validation() {
+static int check_adamw_step_validation(void) {
   int failures = 0;
 
   // A real state refuses a NULL argument anywhere, and a refused step leaves
@@ -355,7 +355,7 @@ static int check_adamw_step_validation() {
 /**
  * {@inheritdoc}
  */
-int run_adamw_unit_tests() {
+int run_adamw_unit_tests(void) {
   // Show friendly message.
   printf("------------------- AdamW -------------------\n");
 
