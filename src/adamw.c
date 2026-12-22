@@ -4,9 +4,7 @@
 #include <math.h>
 #include "../include/adamw.h"
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 struct adamw_state *adamw_state_create(int parameter_count, double learning_rate, double weight_decay) {
   // Validate the arguments: a block holds a positive number of values, the
   // learning rate must be positive, and the weight decay must not be
@@ -25,7 +23,7 @@ struct adamw_state *adamw_state_create(int parameter_count, double learning_rate
   }
 
   // Allocate the state object.
-  struct adamw_state *state = (struct adamw_state *)malloc(sizeof(struct adamw_state));
+  struct adamw_state *state = malloc(sizeof(struct adamw_state));
   if (state == NULL) {
     fprintf(stderr, "Error: could not allocate the AdamW state.\n");
     return NULL;
@@ -40,8 +38,8 @@ struct adamw_state *adamw_state_create(int parameter_count, double learning_rate
   }
 
   // Allocate the first and the second moment.
-  state->first_moment = (double *)malloc(moment_count * sizeof(double));
-  state->second_moment = (double *)malloc(moment_count * sizeof(double));
+  state->first_moment = malloc(moment_count * sizeof(double));
+  state->second_moment = malloc(moment_count * sizeof(double));
   if (state->first_moment == NULL || state->second_moment == NULL) {
     fprintf(stderr, "Error: could not allocate the AdamW state's moments.\n");
     free(state->first_moment);
@@ -65,9 +63,7 @@ struct adamw_state *adamw_state_create(int parameter_count, double learning_rate
   return state;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 void adamw_state_destroy(struct adamw_state *state) {
   // Nothing to free for a NULL pointer.
   if (state == NULL) {
@@ -82,9 +78,7 @@ void adamw_state_destroy(struct adamw_state *state) {
   free(state);
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int adamw_step(struct adamw_state *state, double *parameters, const double *gradient) {
   // Validate the pointers.
   if (state == NULL || parameters == NULL || gradient == NULL) {
