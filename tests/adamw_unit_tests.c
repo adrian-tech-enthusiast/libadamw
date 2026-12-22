@@ -352,9 +352,7 @@ static int check_adamw_step_validation(void) {
   return EXIT_SUCCESS;
 }
 
-/**
- * {@inheritdoc}
- */
+/** {@inheritdoc} */
 int run_adamw_unit_tests(void) {
   // Show friendly message.
   printf("------------------- AdamW -------------------\n");
