@@ -5,13 +5,17 @@
 #include "unit_test_callbacks.h"
 #include "adamw_unit_tests.h"
 
-// The tolerance of the known-answer checks: the expected values are computed
-// from the update's formulas with the library's named constants, and they
-// agree with the implementation's output within it.
+/**
+ * The tolerance of the known-answer checks: the expected values are computed
+ * from the update's formulas with the library's named constants, and they
+ * agree with the implementation's output within it.
+ */
 #define ADAMW_TEST_TOLERANCE_KNOWN 1e-13
 
-// The hyperparameters of the known-answer checks: a learning rate of 0.1 and
-// a weight decay of 0.01, the values the checks' comments compute with.
+/**
+ * The hyperparameters of the known-answer checks: a learning rate of 0.1 and
+ * a weight decay of 0.01, the values the checks' comments compute with.
+ */
 #define ADAMW_TEST_LEARNING_RATE 0.1
 #define ADAMW_TEST_WEIGHT_DECAY 0.01
 
