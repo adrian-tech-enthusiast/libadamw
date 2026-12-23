@@ -1,0 +1,15 @@
+# The lines and branches that no test runs; c-library-ci's README explains the check.
+# <file> | <function> | <the line's text> | <the reason>
+src/adamw.c | adamw_state_create | if (state == NULL) { | only when an allocation fails: #17
+src/adamw.c | adamw_state_create | fprintf(stderr, "Error: could not allocate the AdamW state.\n"); | only when an allocation fails: #17
+src/adamw.c | adamw_state_create | return NULL; | only when an allocation fails: #17
+src/adamw.c | adamw_state_create | if (moment_count > SIZE_MAX / sizeof(double)) { | only for more bytes than a size_t can say, which an int count can't reach: #17
+src/adamw.c | adamw_state_create | fprintf(stderr, "Error: the AdamW state would need more memory than addressable.\n"); | only for more bytes than a size_t can say, which an int count can't reach: #17
+src/adamw.c | adamw_state_create | free(state); | only for more bytes than a size_t can say, which an int count can't reach: #17
+src/adamw.c | adamw_state_create | return NULL; | only for more bytes than a size_t can say, which an int count can't reach: #17
+src/adamw.c | adamw_state_create | if (state->first_moment == NULL || state->second_moment == NULL) { | only when an allocation fails: #17
+src/adamw.c | adamw_state_create | fprintf(stderr, "Error: could not allocate the AdamW state's moments.\n"); | only when an allocation fails: #17
+src/adamw.c | adamw_state_create | free(state->first_moment); | only when an allocation fails: #17
+src/adamw.c | adamw_state_create | free(state->second_moment); | only when an allocation fails: #17
+src/adamw.c | adamw_state_create | free(state); | only when an allocation fails: #17
+src/adamw.c | adamw_state_create | return NULL; | only when an allocation fails: #17
