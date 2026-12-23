@@ -1,6 +1,8 @@
 #ifndef ADAMW_H
 #define ADAMW_H
 
+#include <stdint.h>
+
 /**
  * AdamW optimizer state structure definition.
  *
@@ -62,9 +64,9 @@ struct adamw_state {
    * The number of steps taken so far, counted from one: the first step
    * leaves it at 1. It drives the bias correction.
    *
-   * @var long long step_count.
+   * @var int64_t step_count.
    */
-  long long step_count;
+  int64_t step_count;
 
   /**
    * The first moment, one value per parameter: the moving average of the
@@ -110,9 +112,7 @@ struct adamw_state {
  * Create a new AdamW state over one parameter block.
  *
  * The two moments start at zero, the standard initialization, and the step
- * counter at zero. The parameter count must be positive, the learning rate
- * must be a finite positive number and the weight decay a finite number that
- * is not negative, otherwise the function returns NULL.
+ * counter at zero.
  *
  * @param int parameter_count
  *   The number of parameter values in the block; the stepped block, its
@@ -124,7 +124,9 @@ struct adamw_state {
  *   that is not decayed passes 0.
  *
  * @return struct adamw_state*
- *   The pointer to the new state; otherwise NULL.
+ *   The new state, which adamw_state_destroy() frees. NULL for a parameter count
+ *   below 1, for a learning rate that is not finite and positive, for a weight
+ *   decay that is negative or not finite, or when the memory is missing.
  */
 struct adamw_state *adamw_state_create(int parameter_count, double learning_rate, double weight_decay);
 
@@ -156,7 +158,7 @@ void adamw_state_destroy(struct adamw_state *state);
  *   The block's summed gradient, parameter_count values.
  *
  * @return int
- *   Returns 0 on success, 1 on error (a NULL argument).
+ *   0 on success, 1 when one of the three pointers is NULL. Nothing changes then.
  *
  * @see adamw_state_create
  */
