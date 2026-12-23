@@ -20,7 +20,11 @@ always gives the same output.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`.
+You need a C compiler, such as `gcc` or `clang`. This library comes first:
+
+| Library | Version | What it does here |
+|---|---|---|
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.0.0) or later | gives the memory, and lets your program replace where it comes from |
 
 ## Installation
 
@@ -45,9 +49,9 @@ version 1.0.0 with the [GitHub CLI](https://cli.github.com), because the reposit
    ldconfig -p | grep libadamw.so
    ```
 
-To put the library into your program instead, link `libadamw.a` from the same release. To build both
-yourself, clone the repository and run `.github/build.sh install`, which writes to `/usr/local`, or
-to the folder in `PREFIX`.
+To put the library into your program instead, link `libadamw.a` from the same release, and
+`liballocator.a` after it. To build both yourself, clone the repository and run
+`.github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
 
@@ -95,10 +99,10 @@ after one step: 0.899000 -2.098000
 
 ### Compiling
 
-Save an example as `my_program.c`, and link it with the library:
+Save an example as `my_program.c`, and link it with both libraries:
 
 ```bash
-gcc -o my_program my_program.c -ladamw
+gcc -o my_program my_program.c -ladamw -lallocator -lm
 ```
 
 ## API
@@ -107,7 +111,7 @@ Each function is described in [`include/adamw.h`](include/adamw.h).
 
 | Function | What it does |
 |---|---|
-| `struct adamw_state *adamw_state_create(int parameter_count, double learning_rate, double weight_decay)` | Creates the optimizer state for a block of `parameter_count` values; the two moments start at zero and the step counter at zero; NULL on failure (a non-positive count, a learning rate that is not finite and positive, or a weight decay that is negative or not finite). |
+| `struct adamw_state *adamw_state_create(int parameter_count, double learning_rate, double weight_decay)` | Creates the optimizer state for a block of `parameter_count` values; the two moments start at zero and the step counter at zero; NULL for a count below 1, a learning rate that is not finite and positive, a weight decay that is negative or not finite, or when the memory is missing. |
 | `void adamw_state_destroy(struct adamw_state *state)` | Frees a state; NULL does nothing. |
 | `int adamw_step(struct adamw_state *state, double *parameters, const double *gradient)` | One step over `parameters` in place with `gradient`, both of `parameter_count` values; returns 0 on success, 1 on a NULL argument, leaving the state untouched. |
 
@@ -115,7 +119,7 @@ The named constants: `ADAMW_BETA1` is `0.9`, `ADAMW_BETA2` is `0.999` and `ADAMW
 the values the common implementations use by default.
 
 The state is public: `struct adamw_state` holds `int parameter_count`, `double learning_rate`,
-`double weight_decay`, `long long step_count`, and the two moments `double *first_moment` and
+`double weight_decay`, `int64_t step_count`, and the two moments `double *first_moment` and
 `double *second_moment`, one value per parameter. The state owns its two moments;
 `adamw_state_destroy` releases both. The parameters are the caller's: the step updates them in
 place.

@@ -1,8 +1,16 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <stdint.h>
+#include <float.h>
+#include <limits.h>
 #include <math.h>
+#include <stddef.h>
+#include <allocator.h>
 #include "../include/adamw.h"
+
+/**
+ * What the library assumes about the machine. A compiler that has it otherwise
+ * stops here with the message.
+ */
+_Static_assert(INT_MAX == 2147483647, "libadamw needs an int of 32 bits: it counts the values of a block");
+_Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libadamw needs the usual double of 64 bits (IEEE 754): its results depend on how that rounds");
 
 /** {@inheritdoc} */
 struct adamw_state *adamw_state_create(int parameter_count, double learning_rate, double weight_decay) {
@@ -11,41 +19,28 @@ struct adamw_state *adamw_state_create(int parameter_count, double learning_rate
   // negative. A comparison lets "not a number" through, so isfinite() is asked
   // first.
   if (parameter_count <= 0) {
-    fprintf(stderr, "Error: the AdamW state needs a positive parameter count, got %d.\n", parameter_count);
     return NULL;
   }
   if (!isfinite(learning_rate) || learning_rate <= 0.0) {
-    fprintf(stderr, "Error: the AdamW learning rate must be finite and positive, got %g.\n", learning_rate);
     return NULL;
   }
   if (!isfinite(weight_decay) || weight_decay < 0.0) {
-    fprintf(stderr, "Error: the AdamW weight decay must be finite and not negative, got %g.\n", weight_decay);
     return NULL;
   }
 
   // Allocate the state object.
-  struct adamw_state *state = malloc(sizeof(struct adamw_state));
+  struct adamw_state *state = allocator_allocate(1, sizeof(*state));
   if (state == NULL) {
-    fprintf(stderr, "Error: could not allocate the AdamW state.\n");
     return NULL;
   }
 
-  // The number of moment values, checked against the allocation size limit.
+  // Allocate the first and the second moment. The allocator refuses a size that
+  // no size_t can hold.
   size_t moment_count = (size_t)parameter_count;
-  if (moment_count > SIZE_MAX / sizeof(double)) {
-    fprintf(stderr, "Error: the AdamW state would need more memory than addressable.\n");
-    free(state);
-    return NULL;
-  }
-
-  // Allocate the first and the second moment.
-  state->first_moment = malloc(moment_count * sizeof(double));
-  state->second_moment = malloc(moment_count * sizeof(double));
+  state->first_moment = allocator_allocate(moment_count, sizeof(double));
+  state->second_moment = allocator_allocate(moment_count, sizeof(double));
   if (state->first_moment == NULL || state->second_moment == NULL) {
-    fprintf(stderr, "Error: could not allocate the AdamW state's moments.\n");
-    free(state->first_moment);
-    free(state->second_moment);
-    free(state);
+    adamw_state_destroy(state);
     return NULL;
   }
 
@@ -72,18 +67,17 @@ void adamw_state_destroy(struct adamw_state *state) {
   }
 
   // Free the children first, then the struct itself.
-  free(state->first_moment);
+  allocator_free(state->first_moment);
   state->first_moment = NULL;
-  free(state->second_moment);
+  allocator_free(state->second_moment);
   state->second_moment = NULL;
-  free(state);
+  allocator_free(state);
 }
 
 /** {@inheritdoc} */
 int adamw_step(struct adamw_state *state, double *parameters, const double *gradient) {
   // Validate the pointers.
   if (state == NULL || parameters == NULL || gradient == NULL) {
-    fprintf(stderr, "Error: a pointer is NULL in adamw_step().\n");
     return 1;
   }
 
