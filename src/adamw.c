@@ -8,17 +8,18 @@
 struct adamw_state *adamw_state_create(int parameter_count, double learning_rate, double weight_decay) {
   // Validate the arguments: a block holds a positive number of values, the
   // learning rate must be positive, and the weight decay must not be
-  // negative.
+  // negative. A comparison lets "not a number" through, so isfinite() is asked
+  // first.
   if (parameter_count <= 0) {
     fprintf(stderr, "Error: the AdamW state needs a positive parameter count, got %d.\n", parameter_count);
     return NULL;
   }
-  if (learning_rate <= 0.0) {
-    fprintf(stderr, "Error: the AdamW learning rate must be positive, got %g.\n", learning_rate);
+  if (!isfinite(learning_rate) || learning_rate <= 0.0) {
+    fprintf(stderr, "Error: the AdamW learning rate must be finite and positive, got %g.\n", learning_rate);
     return NULL;
   }
-  if (weight_decay < 0.0) {
-    fprintf(stderr, "Error: the AdamW weight decay must not be negative, got %g.\n", weight_decay);
+  if (!isfinite(weight_decay) || weight_decay < 0.0) {
+    fprintf(stderr, "Error: the AdamW weight decay must be finite and not negative, got %g.\n", weight_decay);
     return NULL;
   }
 

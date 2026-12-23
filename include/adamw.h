@@ -111,17 +111,17 @@ struct adamw_state {
  *
  * The two moments start at zero, the standard initialization, and the step
  * counter at zero. The parameter count must be positive, the learning rate
- * must be positive and the weight decay must not be negative, otherwise the
- * function returns NULL.
+ * must be a finite positive number and the weight decay a finite number that
+ * is not negative, otherwise the function returns NULL.
  *
  * @param int parameter_count
  *   The number of parameter values in the block; the stepped block, its
  *   summed gradient and the state's moments all hold this many values.
  * @param double learning_rate
- *   The learning rate of every step; must be positive.
+ *   The learning rate of every step; must be finite and positive.
  * @param double weight_decay
- *   The weight decay of the block; must not be negative. A block that is
- *   not decayed passes 0.
+ *   The weight decay of the block; must be finite and not negative. A block
+ *   that is not decayed passes 0.
  *
  * @return struct adamw_state*
  *   The pointer to the new state; otherwise NULL.

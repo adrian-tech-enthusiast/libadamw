@@ -20,6 +20,33 @@
 #define ADAMW_TEST_WEIGHT_DECAY 0.01
 
 /**
+ * One call of adamw_state_create() that is refused for one of its numbers.
+ */
+struct adamw_refused_create_row {
+
+  /**
+   * What is wrong with the call, said in plain words.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The learning rate of the call.
+   *
+   * @var double learning_rate.
+   */
+  double learning_rate;
+
+  /**
+   * The weight decay of the call.
+   *
+   * @var double weight_decay.
+   */
+  double weight_decay;
+};
+
+/**
  * Checks the create validation and the moments' start at zero.
  *
  * @return int
@@ -78,6 +105,49 @@ static int check_adamw_state_create_validation(void) {
   failures += unit_test_value("AdamW: a created state keeps its weight decay", state->weight_decay, ADAMW_TEST_WEIGHT_DECAY, ADAMW_TEST_TOLERANCE_KNOWN);
 
   adamw_state_destroy(state);
+  if (failures > 0) {
+    return EXIT_FAILURE;
+  }
+  return EXIT_SUCCESS;
+}
+
+/**
+ * Checks that create refuses a number that isn't finite.
+ *
+ * Each refused call differs in one number from a call that is accepted.
+ *
+ * @return int
+ *   Returns EXIT_SUCCESS if every check passes, otherwise EXIT_FAILURE.
+ */
+static int check_adamw_state_create_finite(void) {
+  // The call that every row changes in one number.
+  struct adamw_state *accepted_state = adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  if (accepted_state == NULL) {
+    printf("AdamW: create accepts two finite numbers\n  Result:   Test Failed\n\n");
+    return EXIT_FAILURE;
+  }
+  adamw_state_destroy(accepted_state);
+
+  const struct adamw_refused_create_row rows[] = {
+    {"a learning rate that is not a number", NAN, ADAMW_TEST_WEIGHT_DECAY},
+    {"an infinite learning rate", INFINITY, ADAMW_TEST_WEIGHT_DECAY},
+    {"a learning rate of minus infinity", -INFINITY, ADAMW_TEST_WEIGHT_DECAY},
+    {"a weight decay that is not a number", ADAMW_TEST_LEARNING_RATE, NAN},
+    {"an infinite weight decay", ADAMW_TEST_LEARNING_RATE, INFINITY},
+    {"a weight decay of minus infinity", ADAMW_TEST_LEARNING_RATE, -INFINITY},
+  };
+  const size_t row_count = sizeof(rows) / sizeof(rows[0]);
+  int failures = 0;
+  for (size_t i = 0; i < row_count; i++) {
+    struct adamw_state *state = adamw_state_create(2, rows[i].learning_rate, rows[i].weight_decay);
+    if (state != NULL) {
+      printf("AdamW: create rejects %s\n  Result:   Test Failed\n\n", rows[i].name);
+      failures = failures + 1;
+      adamw_state_destroy(state);
+    } else {
+      printf("AdamW: create rejects %s\n  Result:   Test Passed\n\n", rows[i].name);
+    }
+  }
   if (failures > 0) {
     return EXIT_FAILURE;
   }
@@ -364,6 +434,9 @@ int run_adamw_unit_tests(void) {
   // Run every check; one failure does not stop the rest.
   int failures = 0;
   if (check_adamw_state_create_validation() == EXIT_FAILURE) {
+    failures = failures + 1;
+  }
+  if (check_adamw_state_create_finite() == EXIT_FAILURE) {
     failures = failures + 1;
   }
   if (check_adamw_step_known_answer() == EXIT_FAILURE) {

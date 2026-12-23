@@ -103,7 +103,7 @@ Each function is described in [`include/adamw.h`](include/adamw.h).
 
 | Function | What it does |
 |---|---|
-| `struct adamw_state *adamw_state_create(int parameter_count, double learning_rate, double weight_decay)` | Creates the optimizer state for a block of `parameter_count` values; the two moments start at zero and the step counter at zero; NULL on failure (a non-positive count, a non-positive learning rate or a negative weight decay). |
+| `struct adamw_state *adamw_state_create(int parameter_count, double learning_rate, double weight_decay)` | Creates the optimizer state for a block of `parameter_count` values; the two moments start at zero and the step counter at zero; NULL on failure (a non-positive count, a learning rate that is not finite and positive, or a weight decay that is negative or not finite). |
 | `void adamw_state_destroy(struct adamw_state *state)` | Frees a state; NULL does nothing. |
 | `int adamw_step(struct adamw_state *state, double *parameters, const double *gradient)` | One step over `parameters` in place with `gradient`, both of `parameter_count` values; returns 0 on success, 1 on a NULL argument, leaving the state untouched. |
 
