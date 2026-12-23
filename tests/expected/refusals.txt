@@ -1,0 +1,8 @@
+adamw_state_create() for no values: refused
+adamw_state_create() with a learning rate of 0: refused
+adamw_state_create() with a negative weight decay: refused
+adamw_state_create() without any memory: refused
+adamw_state_create() without memory for the last block: refused
+adamw_step() without a state: refused
+adamw_step() without parameters: refused
+adamw_step() without a gradient: refused
