@@ -1,5 +1,9 @@
 # libadamw
 
+| **Language** | **Coverage** |
+|---|---|
+| ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libadamw/actions/workflows/unit-tests.yml) |
+
 A C library with one step of the AdamW optimizer (Loshchilov and Hutter, 2019). AdamW keeps Adam's
 moving averages of the gradient and of its square, with bias correction, and shrinks the weights
 apart from the gradient. A step updates a flat array of parameters in place, and the same input
