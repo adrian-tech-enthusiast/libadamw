@@ -4,19 +4,33 @@
 |---|---|
 | ![C11](.github/language.svg) | [![coverage](.github/coverage.svg)](https://github.com/adrian-tech-enthusiast/libadamw/actions/workflows/unit-tests.yml) |
 
-A C library with one step of the AdamW optimizer (Loshchilov and Hutter, 2019). AdamW keeps Adam's
-moving averages of the gradient and of its square, with bias correction, and shrinks the weights
-apart from the gradient. A step updates a flat array of parameters in place, and the same input
-always gives the same output.
+A C library with one step of the AdamW optimizer, as in
+[Loshchilov and Hutter (2019)](https://arxiv.org/abs/1711.05101). AdamW keeps Adam's moving averages
+of the gradient and of its square, with bias correction, and shrinks the weights apart from the
+gradient. A step updates a flat array of parameters in place, and the same input always gives the
+same output.
 
 ## Features
 
-- **AdamW as published:** the moments, the bias correction and the separate weight decay, step by
-  step (see API).
+- **Close to the paper:** the code names the line of the algorithm that each of its steps follows.
 - **Known answers:** the tests compare the update with values computed by hand.
 - **Repeatable:** a step draws nothing at random, so two runs give the same bits.
 - **Flat arrays:** `adamw_step()` takes an array of parameters and an array of gradients of the same
   length.
+
+## Standards and papers
+
+| Source | What the library takes from it | Where |
+|---|---|---|
+| Ilya Loshchilov and Frank Hutter, [Decoupled Weight Decay Regularization](https://arxiv.org/abs/1711.05101) (ICLR, 2019), algorithm 2 | the step, with the weight decay apart from the gradient, and the three constants | `adamw_step()` |
+| Diederik P. Kingma and Jimmy Ba, [Adam: A Method for Stochastic Optimization](https://arxiv.org/abs/1412.6980) (ICLR, 2015), algorithm 1 | the two averages, and their bias correction | `adamw_step()` |
+
+What is different:
+
+- **The weight decay is multiplied by the learning rate:** a step takes `learning_rate * weight_decay`
+  of each parameter away. Line 12 of algorithm 2 takes the paper's lambda of it away, whatever the
+  learning rate is. So lambda is `learning_rate * weight_decay` here.
+- **No schedule:** the paper multiplies the whole step by a schedule multiplier. Here it is always 1.
 
 ## Requirements
 
@@ -135,13 +149,6 @@ theta = theta - learning_rate * m_hat / (sqrt(v_hat) + epsilon)
 
 The weight decay is decoupled: it shrinks the parameters directly, before the Adam step, and is
 never added to the gradient.
-
-## References
-
-- Ilya Loshchilov and Frank Hutter, "Decoupled Weight Decay Regularization" (2019).
-  <https://arxiv.org/abs/1711.05101> (AdamW).
-- Diederik P. Kingma and Jimmy Ba, "Adam: A Method for Stochastic Optimization" (2014).
-  <https://arxiv.org/abs/1412.6980> (Adam and the bias correction).
 
 ## License
 

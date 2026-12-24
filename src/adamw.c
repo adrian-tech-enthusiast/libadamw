@@ -81,7 +81,8 @@ int adamw_step(struct adamw_state *state, double *parameters, const double *grad
     return 1;
   }
 
-  // The step number of this call, counted from one.
+  // The step number of this call, counted from one. The lines named below are
+  // those of algorithm 2 of Loshchilov and Hutter; this is line 4.
   state->step_count = state->step_count + 1;
   double step_number = (double)state->step_count;
 
@@ -100,14 +101,14 @@ int adamw_step(struct adamw_state *state, double *parameters, const double *grad
   for (int i = 0; i < state->parameter_count; i++) {
     double gradient_value = gradient[i];
 
-    // The first moment: m_t = beta1 * m_(t-1) + (1 - beta1) * g.
+    // Line 7, the first moment: m_t = beta1 * m_(t-1) + (1 - beta1) * g.
     double first_moment = state->first_moment[i];
     double first_moment_carry = ADAMW_BETA1 * first_moment;
     double first_gradient_part = first_gradient_weight * gradient_value;
     first_moment = first_moment_carry + first_gradient_part;
     state->first_moment[i] = first_moment;
 
-    // The second moment: v_t = beta2 * v_(t-1) + (1 - beta2) * g * g.
+    // Line 8, the second moment: v_t = beta2 * v_(t-1) + (1 - beta2) * g * g.
     double squared_gradient = gradient_value * gradient_value;
     double second_moment = state->second_moment[i];
     double second_moment_carry = ADAMW_BETA2 * second_moment;
@@ -115,18 +116,19 @@ int adamw_step(struct adamw_state *state, double *parameters, const double *grad
     second_moment = second_moment_carry + second_gradient_part;
     state->second_moment[i] = second_moment;
 
-    // The bias-corrected moments: m_hat = m_t / (1 - beta1^t) and
-    // v_hat = v_t / (1 - beta2^t).
+    // Lines 9 and 10, the bias-corrected moments: m_hat = m_t / (1 - beta1^t)
+    // and v_hat = v_t / (1 - beta2^t).
     double first_moment_corrected = first_moment / first_bias_correction;
     double second_moment_corrected = second_moment / second_bias_correction;
 
-    // The Adam step: learning_rate * m_hat / (sqrt(v_hat) + epsilon).
+    // Line 12, the Adam step: learning_rate * m_hat / (sqrt(v_hat) + epsilon).
     double corrected_root = sqrt(second_moment_corrected);
     double step_divisor = corrected_root + ADAMW_EPSILON;
     double learning_rate_times_moment = state->learning_rate * first_moment_corrected;
     double adam_step = learning_rate_times_moment / step_divisor;
 
-    // The decoupled weight decay, then the Adam step, one after the other.
+    // Line 12 again: the decoupled weight decay, then the Adam step, one after
+    // the other.
     double decayed_parameter = parameters[i] * decay_factor;
     parameters[i] = decayed_parameter - adam_step;
   }
