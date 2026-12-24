@@ -1,3 +1,18 @@
+/**
+ * @file adamw.h
+ * @brief One step of the AdamW optimizer, over a flat array of parameters.
+ *
+ * The step is algorithm 2 of Loshchilov and Hutter. Its averages and their
+ * correction come from Adam, algorithm 1 of Kingma and Ba.
+ *
+ * @see https://arxiv.org/abs/1711.05101
+ *   Loshchilov, I. and Hutter, F. (2019). Decoupled Weight Decay
+ *   Regularization. International Conference on Learning Representations.
+ * @see https://arxiv.org/abs/1412.6980
+ *   Kingma, D. P. and Ba, J. (2015). Adam: A Method for Stochastic
+ *   Optimization. International Conference on Learning Representations.
+ */
+
 #ifndef ADAMW_H
 #define ADAMW_H
 
@@ -23,6 +38,12 @@
  * where beta1, beta2 and epsilon are the named constants below. The weight
  * decay is decoupled: it shrinks the parameters directly, it is not added to
  * the gradient, which is what separates AdamW from Adam with an L2 penalty.
+ *
+ * The first four formulas are lines 7 to 10 of algorithm 2 of Loshchilov and
+ * Hutter, and the last two are its line 12. The paper takes lambda * theta away
+ * there, so its lambda is learning_rate * weight_decay here. Its schedule
+ * multiplier is always 1.
+ *
  * The caller keeps one state per parameter block, created with the block's
  * size, its learning rate and its weight decay, and steps each block with
  * its own state.
@@ -30,10 +51,10 @@
  * The state owns its two moments; adamw_state_destroy releases
  * both. The parameters are the caller's: the step updates them in place.
  *
- * @see https://arxiv.org/abs/1711.05101 Loshchilov and Hutter, "Decoupled
- *   Weight Decay Regularization", 2019 (AdamW).
- * @see https://arxiv.org/abs/1412.6980 Kingma and Ba, "Adam: A Method for
- *   Stochastic Optimization", 2014 (Adam and the bias correction).
+ * @see https://arxiv.org/abs/1711.05101
+ *   Loshchilov and Hutter, 2019, algorithm 2.
+ * @see https://arxiv.org/abs/1412.6980
+ *   Kingma and Ba, 2015, algorithm 1.
  */
 struct adamw_state {
 
@@ -88,7 +109,7 @@ struct adamw_state {
 /**
  * The beta1 of the first moment, the moving average's decay of the gradient.
  *
- * It is 0.9, the value PyTorch's AdamW uses by default.
+ * It is 0.9, as in line 1 of algorithm 2 of Loshchilov and Hutter.
  */
 #define ADAMW_BETA1 0.9
 
@@ -96,15 +117,15 @@ struct adamw_state {
  * The beta2 of the second moment, the moving average's decay of the squared
  * gradient.
  *
- * It is 0.999, the value PyTorch's AdamW uses by default.
+ * It is 0.999, as in line 1 of algorithm 2 of Loshchilov and Hutter.
  */
 #define ADAMW_BETA2 0.999
 
 /**
  * The epsilon of the Adam step, named here and used by the step.
  *
- * It keeps the divisor sqrt(v_hat) + epsilon away from zero; 1e-8 is the
- * value PyTorch's AdamW uses by default.
+ * It keeps the divisor sqrt(v_hat) + epsilon away from zero. It is 1e-8, as in
+ * line 1 of algorithm 2 of Loshchilov and Hutter.
  */
 #define ADAMW_EPSILON 1e-8
 
@@ -161,6 +182,8 @@ void adamw_state_destroy(struct adamw_state *state);
  *   0 on success, 1 when one of the three pointers is NULL. Nothing changes then.
  *
  * @see adamw_state_create
+ * @see https://arxiv.org/abs/1711.05101
+ *   Loshchilov and Hutter, 2019, algorithm 2, lines 4 to 12.
  */
 int adamw_step(struct adamw_state *state, double *parameters, const double *gradient);
 

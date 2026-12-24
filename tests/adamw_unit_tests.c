@@ -1,8 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
+#include <test.h>
 #include "../include/adamw.h"
-#include "unit_test_callbacks.h"
 #include "adamw_unit_tests.h"
 
 /**
@@ -56,36 +56,16 @@ static int check_adamw_state_create_validation(void) {
   int failures = 0;
 
   // Invalid arguments give no state.
-  if (adamw_state_create(0, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY) != NULL) {
-    printf("AdamW: create rejects a zero parameter count\n  Result:   Test Failed\n\n");
-    failures = failures + 1;
-  } else {
-    printf("AdamW: create rejects a zero parameter count\n  Result:   Test Passed\n\n");
-  }
-  if (adamw_state_create(-2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY) != NULL) {
-    printf("AdamW: create rejects a negative parameter count\n  Result:   Test Failed\n\n");
-    failures = failures + 1;
-  } else {
-    printf("AdamW: create rejects a negative parameter count\n  Result:   Test Passed\n\n");
-  }
-  if (adamw_state_create(2, 0.0, ADAMW_TEST_WEIGHT_DECAY) != NULL) {
-    printf("AdamW: create rejects a zero learning rate\n  Result:   Test Failed\n\n");
-    failures = failures + 1;
-  } else {
-    printf("AdamW: create rejects a zero learning rate\n  Result:   Test Passed\n\n");
-  }
-  if (adamw_state_create(2, -0.1, ADAMW_TEST_WEIGHT_DECAY) != NULL) {
-    printf("AdamW: create rejects a negative learning rate\n  Result:   Test Failed\n\n");
-    failures = failures + 1;
-  } else {
-    printf("AdamW: create rejects a negative learning rate\n  Result:   Test Passed\n\n");
-  }
-  if (adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, -0.01) != NULL) {
-    printf("AdamW: create rejects a negative weight decay\n  Result:   Test Failed\n\n");
-    failures = failures + 1;
-  } else {
-    printf("AdamW: create rejects a negative weight decay\n  Result:   Test Passed\n\n");
-  }
+  const struct adamw_state *refused = adamw_state_create(0, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  failures += unit_test_report("adamw_state_create()", refused == NULL, "it refuses 0 parameters");
+  refused = adamw_state_create(-2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  failures += unit_test_report("adamw_state_create()", refused == NULL, "it refuses a negative number of parameters");
+  refused = adamw_state_create(2, 0.0, ADAMW_TEST_WEIGHT_DECAY);
+  failures += unit_test_report("adamw_state_create()", refused == NULL, "it refuses a learning rate of 0");
+  refused = adamw_state_create(2, -0.1, ADAMW_TEST_WEIGHT_DECAY);
+  failures += unit_test_report("adamw_state_create()", refused == NULL, "it refuses a negative learning rate");
+  refused = adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, -0.01);
+  failures += unit_test_report("adamw_state_create()", refused == NULL, "it refuses a negative weight decay");
 
   // Destroying NULL does nothing and must not crash.
   adamw_state_destroy(NULL);
@@ -100,9 +80,9 @@ static int check_adamw_state_create_validation(void) {
   const double zeros[] = {0.0, 0.0, 0.0};
   failures += unit_test_array("AdamW: a created state has its first moment at 0", state->first_moment, zeros, 3, ADAMW_TEST_TOLERANCE_KNOWN);
   failures += unit_test_array("AdamW: a created state has its second moment at 0", state->second_moment, zeros, 3, ADAMW_TEST_TOLERANCE_KNOWN);
-  failures += unit_test_value("AdamW: a created state is at step zero", (double)state->step_count, 0.0, ADAMW_TEST_TOLERANCE_KNOWN);
-  failures += unit_test_value("AdamW: a created state keeps its learning rate", state->learning_rate, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_TOLERANCE_KNOWN);
-  failures += unit_test_value("AdamW: a created state keeps its weight decay", state->weight_decay, ADAMW_TEST_WEIGHT_DECAY, ADAMW_TEST_TOLERANCE_KNOWN);
+  failures += unit_test_value("AdamW: a created state is at step zero", (double)state->step_count, 0.0, 0.0);
+  failures += unit_test_value("AdamW: a created state keeps its learning rate", state->learning_rate, ADAMW_TEST_LEARNING_RATE, 0.0);
+  failures += unit_test_value("AdamW: a created state keeps its weight decay", state->weight_decay, ADAMW_TEST_WEIGHT_DECAY, 0.0);
 
   adamw_state_destroy(state);
   if (failures > 0) {
@@ -123,8 +103,7 @@ static int check_adamw_state_create_finite(void) {
   // The call that every row changes in one number.
   struct adamw_state *accepted_state = adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
   if (accepted_state == NULL) {
-    printf("AdamW: create accepts two finite numbers\n  Result:   Test Failed\n\n");
-    return EXIT_FAILURE;
+    return unit_test_report("adamw_state_create()", 0, "it accepts two finite numbers");
   }
   adamw_state_destroy(accepted_state);
 
@@ -140,13 +119,9 @@ static int check_adamw_state_create_finite(void) {
   int failures = 0;
   for (size_t i = 0; i < row_count; i++) {
     struct adamw_state *state = adamw_state_create(2, rows[i].learning_rate, rows[i].weight_decay);
-    if (state != NULL) {
-      printf("AdamW: create rejects %s\n  Result:   Test Failed\n\n", rows[i].name);
-      failures = failures + 1;
-      adamw_state_destroy(state);
-    } else {
-      printf("AdamW: create rejects %s\n  Result:   Test Passed\n\n", rows[i].name);
-    }
+    const int is_refused = (state == NULL);
+    adamw_state_destroy(state);
+    failures += unit_test_report("adamw_state_create() refuses", is_refused, rows[i].name);
   }
   if (failures > 0) {
     return EXIT_FAILURE;
@@ -230,7 +205,7 @@ static int check_adamw_step_known_answer(void) {
   const double expected_second_moments[] = {(1.0 - ADAMW_BETA2) * 0.25, (1.0 - ADAMW_BETA2) * 4.0};
   failures += unit_test_array("AdamW: the first step's first moment", state->first_moment, expected_first_moments, 2, ADAMW_TEST_TOLERANCE_KNOWN);
   failures += unit_test_array("AdamW: the first step's second moment", state->second_moment, expected_second_moments, 2, ADAMW_TEST_TOLERANCE_KNOWN);
-  failures += unit_test_value("AdamW: the first step counts as one", (double)state->step_count, 1.0, ADAMW_TEST_TOLERANCE_KNOWN);
+  failures += unit_test_value("AdamW: the first step counts as one", (double)state->step_count, 1.0, 0.0);
 
   // Step 2, with the gradient (-0.25, 1). The moments carry over and the new
   // gradient joins them:
@@ -256,7 +231,7 @@ static int check_adamw_step_known_answer(void) {
     expected_first_parameters[1] * decay_factor - adam_step_1,
   };
   failures += unit_test_array("AdamW: the second step's parameters match the hand-computed values", parameters, expected_second_parameters, 2, ADAMW_TEST_TOLERANCE_KNOWN);
-  failures += unit_test_value("AdamW: the second step counts as two", (double)state->step_count, 2.0, ADAMW_TEST_TOLERANCE_KNOWN);
+  failures += unit_test_value("AdamW: the second step counts as two", (double)state->step_count, 2.0, 0.0);
 
   adamw_state_destroy(state);
   if (failures > 0) {
@@ -411,13 +386,13 @@ static int check_adamw_step_validation(void) {
   }
   double parameters[] = {1.0, 1.0};
   const double gradient[] = {0.5, 0.5};
-  if (adamw_step(NULL, parameters, gradient) != 1 || adamw_step(state, NULL, gradient) != 1 || adamw_step(state, parameters, NULL) != 1) {
-    printf("AdamW: the step fails on a NULL argument\n  Result:   Test Failed\n\n");
-    failures = failures + 1;
-  } else {
-    printf("AdamW: the step fails on a NULL argument\n  Result:   Test Passed\n\n");
-  }
-  failures += unit_test_value("AdamW: a refused step leaves the counter at zero", (double)state->step_count, 0.0, ADAMW_TEST_TOLERANCE_KNOWN);
+  int status = adamw_step(NULL, parameters, gradient);
+  failures += unit_test_report("adamw_step()", status == 1, "it refuses no state");
+  status = adamw_step(state, NULL, gradient);
+  failures += unit_test_report("adamw_step()", status == 1, "it refuses no parameters");
+  status = adamw_step(state, parameters, NULL);
+  failures += unit_test_report("adamw_step()", status == 1, "it refuses no gradient");
+  failures += unit_test_value("AdamW: a refused step leaves the counter at zero", (double)state->step_count, 0.0, 0.0);
 
   adamw_state_destroy(state);
   if (failures > 0) {
