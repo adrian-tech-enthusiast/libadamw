@@ -29,17 +29,15 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 ## Installation
 
 The newest version is on the
-[releases page](https://github.com/adrian-tech-enthusiast/libadamw/releases). These commands install
-version 2.0.0 with the [GitHub CLI](https://cli.github.com), because the repository is private:
+[releases page](https://github.com/adrian-tech-enthusiast/libadamw/releases). These commands
+install version 2.0.0:
 
 1. Download the library and its header:
 
    ```bash
    VERSION=v2.0.0
-   gh release download $VERSION -R adrian-tech-enthusiast/libadamw -p libadamw.so
-   gh api -H "Accept: application/vnd.github.raw" "repos/adrian-tech-enthusiast/libadamw/contents/include/adamw.h?ref=$VERSION" > adamw.h
-   sudo cp libadamw.so /usr/local/lib/
-   sudo cp adamw.h /usr/local/include/
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libadamw/releases/download/$VERSION/libadamw.so -o /usr/local/lib/libadamw.so
+   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libadamw/$VERSION/include/adamw.h -o /usr/local/include/adamw.h
    ```
 
 2. Tell the system where it is. The second command prints the path when it is found:
