@@ -13,7 +13,8 @@ same output.
 ## Features
 
 - **Close to the paper:** the code names the line of the algorithm that each of its steps follows.
-- **Known answers:** the tests compare the update with values computed by hand.
+- **Known answers:** the tests compare the step with results of 60 digits, and with a second version
+  that is as plain as the paper.
 - **Repeatable:** a step draws nothing at random, so two runs give the same bits.
 - **A step as a whole, or not at all:** a step that could give an infinite number is refused, and a
   refused step changes neither the parameters nor the state.
@@ -63,9 +64,15 @@ install version 2.0.1:
    ldconfig -p | grep libadamw.so
    ```
 
-To put the library into your program instead, link `libadamw.a` from the same release, and
-`liballocator.a` after it. To build both yourself, clone the repository and run
-`.github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
+To put the library into your program instead, download `libadamw.a` from the same release, and
+`liballocator.a` from the one of liballocator, and link them in this order:
+
+```bash
+gcc -o my_program my_program.c libadamw.a liballocator.a -lm
+```
+
+To build both yourself, clone the repository and run `.github/build.sh install`, which writes to
+`/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
 
@@ -143,7 +150,7 @@ A block has two settings, in `struct adamw_settings`: `double learning_rate` and
 Within these limits no number of a step can overflow, so every parameter stays finite.
 
 The named constants: `ADAMW_BETA1` is `0.9`, `ADAMW_BETA2` is `0.999` and `ADAMW_EPSILON` is `1e-8`,
-the values the common implementations use by default.
+as in line 1 of algorithm 2.
 
 The parameters are the caller's, and the state holds everything else that a block needs from one step
 to the next. The parameters and the gradient may be one array.
@@ -159,8 +166,17 @@ theta = theta * (1 - learning_rate * weight_decay)
 theta = theta - learning_rate * m_hat / (sqrt(v_hat) + epsilon)
 ```
 
-The weight decay is decoupled: it shrinks the parameters directly, before the Adam step, and is
-never added to the gradient.
+## From version 2 to version 3
+
+Every other step gives the same result as before, bit for bit.
+
+| Version 2 | Version 3 |
+|---|---|
+| `adamw_state_create(count, learning_rate, weight_decay)` | `adamw_state_create(count, &settings)`; the compiler reports each old call |
+| The fields of `struct adamw_state` were public | They aren't any more; the compiler reports each use |
+| A learning rate above `1e100`, or a product of 1 or more of the learning rate and the weight decay, gave a state | `adamw_state_create()` gives `NULL` |
+| A step with a gradient above `1e154` in size, or with a parameter that isn't finite, returned 0 | It returns 1 and changes nothing: look at the status |
+| With a gradient that starts before the parameters in the same memory, a step took parameters that it had just changed for gradients | It takes the gradient that was there before the call |
 
 ## License
 
