@@ -1,7 +1,7 @@
 /**
  * @file refusals_main.c
- * @brief A program that makes every refused call of libadamw, to show that the library
- * itself prints nothing.
+ * @brief A program that makes one call for each kind of refusal of libadamw, to show that
+ * the library itself prints nothing.
  */
 
 #include <math.h>
@@ -37,7 +37,7 @@ struct refused_settings {
 };
 
 /**
- * Prints whether the library refused a call.
+ * Print whether the library refused a call.
  *
  * The line goes to the standard error, where the messages of a library go too. On
  * the standard output it could be written over one of them, because each stream
@@ -49,12 +49,11 @@ struct refused_settings {
  *   1 when it was refused, otherwise 0.
  */
 static void print_refusal(const char *name, int is_refused) {
-  fprintf(stderr, "%s: %s\n", name, (is_refused == 1) ? "refused" : "accepted");
+  fprintf(stderr, "%s: %s\n", name, (is_refused != 0) ? "refused" : "accepted");
 }
 
 /**
- * Prints whether the library refused to create a state, and frees one that it
- * created.
+ * Print whether the library refused to create a state, and free one that it created.
  *
  * @param const char *name
  *   What the call is.
@@ -67,12 +66,9 @@ static void print_creation(const char *name, struct adamw_state *state) {
 }
 
 /**
- * Asks for a state with each argument that is refused, and then without memory.
- *
- * @param struct allocator_counter *counter
- *   The counter behind the allocator.
+ * Ask for a state with each argument that is refused.
  */
-static void refuse_creation(struct allocator_counter *counter) {
+static void refuse_arguments(void) {
   static const struct refused_settings cases[] = {
     {"adamw_state_create() with a learning rate of 0", {.learning_rate = 0.0, .weight_decay = 0.01}},
     {"adamw_state_create() with a learning rate above its limit", {.learning_rate = 1e101, .weight_decay = 0.0}},
@@ -87,10 +83,17 @@ static void refuse_creation(struct allocator_counter *counter) {
     state = adamw_state_create(2, &cases[i].settings);
     print_creation(cases[i].name, state);
   }
+}
 
-  // The first allocation fails with all that follow, and then only the last one.
+/**
+ * Ask for a state without any memory, and then without the last block only.
+ *
+ * @param struct allocator_counter *counter
+ *   The counter behind the allocator.
+ */
+static void refuse_without_memory(struct allocator_counter *counter) {
   allocator_counter_fail_from(counter, 1);
-  state = adamw_state_create(2, &accepted_settings);
+  struct adamw_state *state = adamw_state_create(2, &accepted_settings);
   allocator_counter_fail_none(counter);
   print_creation("adamw_state_create() without any memory", state);
   allocator_counter_fail_once(counter, 3);
@@ -100,12 +103,12 @@ static void refuse_creation(struct allocator_counter *counter) {
 }
 
 /**
- * Calls every other function with each argument that is refused.
+ * Call adamw_step() with each argument that is refused.
  *
  * @return int
  *   EXIT_SUCCESS, or EXIT_FAILURE when there is no state to call them with.
  */
-static int refuse_calls(void) {
+static int refuse_steps(void) {
   struct adamw_state *state = adamw_state_create(2, &accepted_settings);
   if (state == NULL) {
     return EXIT_FAILURE;
@@ -129,8 +132,7 @@ static int refuse_calls(void) {
 }
 
 /**
- * Makes every call that the library must refuse, and prints whether it was
- * refused.
+ * Make a call for each kind of refusal, and print whether the library refused it.
  *
  * The standard error goes where the standard output goes, and what comes there is
  * compared with tests/expected/refusals.txt. So a message of the library is seen,
@@ -149,6 +151,7 @@ int main(void) {
   if (allocator_set(&counting_allocator) != 0) {
     return EXIT_FAILURE;
   }
-  refuse_creation(&counter);
-  return refuse_calls();
+  refuse_arguments();
+  refuse_without_memory(&counter);
+  return refuse_steps();
 }
