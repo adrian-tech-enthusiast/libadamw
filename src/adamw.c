@@ -31,14 +31,13 @@ _Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libadamw needs the us
  */
 static int adamw_settings_are_valid(const struct adamw_settings *settings) {
   double learning_rate = settings->learning_rate;
-  if (learning_rate <= 0.0 || learning_rate > ADAMW_LARGEST_LEARNING_RATE) {
-    return 0;
-  }
+  double weight_decay = settings->weight_decay;
+  int is_learning_rate_valid = learning_rate > 0.0 && learning_rate <= ADAMW_LARGEST_LEARNING_RATE;
 
-  // From 1 on, a step takes all of a parameter away, or turns its sign. The product with a
-  // NaN is a NaN, which isn't below 1 either.
-  double decayed_part = learning_rate * settings->weight_decay;
-  return settings->weight_decay >= 0.0 && decayed_part < 1.0;
+  // From 1 on, a step takes all of a parameter away, or turns its sign.
+  double decayed_part = learning_rate * weight_decay;
+  int is_weight_decay_valid = weight_decay >= 0.0 && decayed_part < 1.0;
+  return is_learning_rate_valid && is_weight_decay_valid;
 }
 
 /** {@inheritdoc} */
@@ -188,7 +187,23 @@ static void adamw_state_move_parameters(const struct adamw_state *state, double 
 }
 
 /**
- * Tell whether every value of an array is a number from -limit to limit.
+ * Tell whether a value is from -limit to limit.
+ *
+ * @param double value
+ *   The value.
+ * @param double limit
+ *   The largest size that is allowed.
+ *
+ * @return int
+ *   1 when it is, otherwise 0; a NaN never is.
+ */
+static int is_within(double value, double limit) {
+  double size = fabs(value);
+  return size <= limit;
+}
+
+/**
+ * Tell whether every value of an array is from -limit to limit.
  *
  * @param const double *values
  *   The values.
@@ -202,7 +217,7 @@ static void adamw_state_move_parameters(const struct adamw_state *state, double 
  */
 static int are_within(const double *values, int count, double limit) {
   for (int i = 0; i < count; i++) {
-    if (isnan(values[i]) || fabs(values[i]) > limit) {
+    if (!is_within(values[i], limit)) {
       return 0;
     }
   }
