@@ -20,7 +20,7 @@
  */
 int main(void) {
   if (test_memory_start() != 0) {
-    (void)unit_test_report("the counter", 0, "it stands before malloc()");
+    (void)unit_test_report("the counter", 0, "it stands before malloc()"); // The program ends with a failure anyway.
     return EXIT_FAILURE;
   }
   static const struct unit_test_group groups[] = {

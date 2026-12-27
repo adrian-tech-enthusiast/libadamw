@@ -5,12 +5,18 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <test.h>
 #include "../src/adamw_state.h"
 #include "adamw_reference.h"
 #include "step_unit_tests.h"
+
+/**
+ * Room for the name of a check.
+ */
+#define NAME_SIZE 128
 
 /**
  * How far a number around 1 may be from the exact one after a few steps.
@@ -78,8 +84,31 @@ static const struct known_step known_steps[] = {
 };
 
 /**
+ * Check the two numbers that a known step leaves in one array.
+ *
+ * @param const char *step_name
+ *   Which step it is, for the line of the check.
+ * @param const char *array_name
+ *   Which array it is, for the line too.
+ * @param const double *values
+ *   The numbers.
+ * @param const double *expected
+ *   The right ones.
+ *
+ * @return int
+ *   0 when they agree, otherwise 1.
+ */
+static int check_known_numbers(const char *step_name, const char *array_name, const double *values, const double *expected) {
+  char name[NAME_SIZE];
+  (void)snprintf(name, sizeof(name), "%s: %s", step_name, array_name); // The room fits every name.
+  return unit_test_array(name, values, expected, 2, TOLERANCE);
+}
+
+/**
  * Check one known step.
  *
+ * @param const char *name
+ *   Which step it is, for the lines of the checks.
  * @param struct adamw_state *state
  *   The state, after the steps before this one.
  * @param double *parameters
@@ -90,12 +119,12 @@ static const struct known_step known_steps[] = {
  * @return int
  *   The number of failed checks.
  */
-static int check_known_step(struct adamw_state *state, double *parameters, const struct known_step *step) {
+static int check_known_step(const char *name, struct adamw_state *state, double *parameters, const struct known_step *step) {
   int status = adamw_step(state, parameters, step->gradient);
-  int failures = unit_test_report("adamw_step()", status == 0, "it takes a known step");
-  failures += unit_test_array("the parameters after a known step", parameters, step->parameters, 2, TOLERANCE);
-  failures += unit_test_array("the first moments after a known step", state->first_moment, step->first_moment, 2, TOLERANCE);
-  failures += unit_test_array("the second moments after a known step", state->second_moment, step->second_moment, 2, TOLERANCE);
+  int failures = unit_test_report(name, status == 0, "it is taken");
+  failures += check_known_numbers(name, "the parameters", parameters, step->parameters);
+  failures += check_known_numbers(name, "the first moments", state->first_moment, step->first_moment);
+  failures += check_known_numbers(name, "the second moments", state->second_moment, step->second_moment);
   return failures;
 }
 
@@ -113,7 +142,9 @@ static int check_known_steps(void) {
   double parameters[] = {1.0, -2.0};
   int failures = 0;
   for (size_t i = 0; i < sizeof(known_steps) / sizeof(known_steps[0]); i++) {
-    failures += check_known_step(state, parameters, &known_steps[i]);
+    char name[NAME_SIZE];
+    (void)snprintf(name, sizeof(name), "known step %zu", i + 1); // The room fits every name.
+    failures += check_known_step(name, state, parameters, &known_steps[i]);
   }
   adamw_state_destroy(state);
   return failures;
@@ -206,7 +237,7 @@ static int check_null(void) {
   failures += unit_test_report("adamw_step()", status == 1, "it refuses to work without parameters");
   status = adamw_step(state, parameters, NULL);
   failures += unit_test_report("adamw_step()", status == 1, "it refuses to work without a gradient");
-  status = check_known_step(state, parameters, &known_steps[0]);
+  status = check_known_step("the first step after refused ones", state, parameters, &known_steps[0]);
   failures += unit_test_report("adamw_step()", status == 0, "the refused steps don't count: the next one is the first");
   adamw_state_destroy(state);
   return failures;

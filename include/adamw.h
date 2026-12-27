@@ -2,6 +2,9 @@
  * @file adamw.h
  * @brief One step of the AdamW optimizer, over a flat array of parameters.
  *
+ * A program creates a state for each block of parameters, takes every step of the
+ * block with it, and destroys it at the end. A step is taken as a whole, or refused.
+ *
  * The step is algorithm 2 of Loshchilov and Hutter. Its averages and their
  * correction come from Adam, algorithm 1 of Kingma and Ba.
  *

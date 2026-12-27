@@ -270,7 +270,7 @@ static int check_gradient(const struct value_case *value_case) {
     struct block block = usual_block;
     block.gradient[i] = value_case->value;
     char name[NAME_SIZE];
-    snprintf(name, sizeof(name), "gradient %zu is %s", i, value_case->name);
+    (void)snprintf(name, sizeof(name), "gradient %zu is %s", i, value_case->name); // The room fits every name.
     failures += (value_case->is_accepted != 0) ? check_accepted_step(name, &block) : check_refused_step(name, &block);
   }
   return failures;
@@ -291,7 +291,7 @@ static int check_parameter(const struct value_case *value_case) {
     struct block block = usual_block;
     block.parameters[i] = value_case->value;
     char name[NAME_SIZE];
-    snprintf(name, sizeof(name), "parameter %zu is %s", i, value_case->name);
+    (void)snprintf(name, sizeof(name), "parameter %zu is %s", i, value_case->name); // The room fits every name.
     failures += (value_case->is_accepted != 0) ? check_accepted_step(name, &block) : check_refused_step(name, &block);
   }
   return failures;
