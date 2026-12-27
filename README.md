@@ -197,11 +197,18 @@ Every other step gives the same result as before, bit for bit.
 | A step with a gradient above `1e154` in size, or with a parameter that isn't finite, returned 0 | It returns 1 and changes nothing: look at the status |
 | With a gradient that starts before the parameters in the same memory, a step took parameters that it had just changed for gradients | It takes the gradient that was there before the call |
 
+## Contributing
+
+Bug reports and pull requests are welcome.
+
+1. Fork the repository, and create a branch for your change.
+2. Make the change with a test for it, and run `.github/build.sh`, which builds the library and runs
+   the tests.
+3. Open a pull request that says what you changed and why.
+
 ## License
 
-All rights are reserved: nobody may use, copy, change, merge, publish or distribute this library, or
-a part of it, without a separate written agreement with the copyright holder. See
-[LICENSE](LICENSE).
+This library is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
 
 ## Contact
 
