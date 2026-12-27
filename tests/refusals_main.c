@@ -1,9 +1,40 @@
+/**
+ * @file refusals_main.c
+ * @brief A program that makes every refused call of libadamw, to show that the library
+ * itself prints nothing.
+ */
+
+#include <math.h>
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
 #include <allocator_counter.h>
 #include "../include/adamw.h"
+
+/**
+ * Settings that are accepted.
+ */
+static const struct adamw_settings accepted_settings = {.learning_rate = 0.1, .weight_decay = 0.01};
+
+/**
+ * Settings that are refused, and what is wrong with them.
+ */
+struct refused_settings {
+  /**
+   * What the call is.
+   *
+   * @var const char *name.
+   */
+  const char *name;
+
+  /**
+   * The settings.
+   *
+   * @var struct adamw_settings settings.
+   */
+  struct adamw_settings settings;
+};
 
 /**
  * Prints whether the library refused a call.
@@ -42,20 +73,28 @@ static void print_creation(const char *name, struct adamw_state *state) {
  *   The counter behind the allocator.
  */
 static void refuse_creation(struct allocator_counter *counter) {
-  struct adamw_state *state = adamw_state_create(0, 0.1, 0.01);
+  static const struct refused_settings cases[] = {
+    {"adamw_state_create() with a learning rate of 0", {.learning_rate = 0.0, .weight_decay = 0.01}},
+    {"adamw_state_create() with a learning rate above its limit", {.learning_rate = 1e101, .weight_decay = 0.0}},
+    {"adamw_state_create() with a negative weight decay", {.learning_rate = 0.1, .weight_decay = -0.01}},
+    {"adamw_state_create() with a weight decay that takes everything", {.learning_rate = 0.5, .weight_decay = 2.0}},
+  };
+  struct adamw_state *state = adamw_state_create(0, &accepted_settings);
   print_creation("adamw_state_create() for no values", state);
-  state = adamw_state_create(2, 0.0, 0.01);
-  print_creation("adamw_state_create() with a learning rate of 0", state);
-  state = adamw_state_create(2, 0.1, -0.01);
-  print_creation("adamw_state_create() with a negative weight decay", state);
+  state = adamw_state_create(2, NULL);
+  print_creation("adamw_state_create() without settings", state);
+  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+    state = adamw_state_create(2, &cases[i].settings);
+    print_creation(cases[i].name, state);
+  }
 
   // The first allocation fails with all that follow, and then only the last one.
   allocator_counter_fail_from(counter, 1);
-  state = adamw_state_create(2, 0.1, 0.01);
+  state = adamw_state_create(2, &accepted_settings);
   allocator_counter_fail_none(counter);
   print_creation("adamw_state_create() without any memory", state);
   allocator_counter_fail_once(counter, 3);
-  state = adamw_state_create(2, 0.1, 0.01);
+  state = adamw_state_create(2, &accepted_settings);
   allocator_counter_fail_none(counter);
   print_creation("adamw_state_create() without memory for the last block", state);
 }
@@ -67,7 +106,7 @@ static void refuse_creation(struct allocator_counter *counter) {
  *   EXIT_SUCCESS, or EXIT_FAILURE when there is no state to call them with.
  */
 static int refuse_calls(void) {
-  struct adamw_state *state = adamw_state_create(2, 0.1, 0.01);
+  struct adamw_state *state = adamw_state_create(2, &accepted_settings);
   if (state == NULL) {
     return EXIT_FAILURE;
   }
@@ -79,6 +118,12 @@ static int refuse_calls(void) {
   print_refusal("adamw_step() without parameters", status);
   status = adamw_step(state, parameters, NULL);
   print_refusal("adamw_step() without a gradient", status);
+  const double large_gradient[] = {0.5, 1e155};
+  status = adamw_step(state, parameters, large_gradient);
+  print_refusal("adamw_step() with a gradient above its limit", status);
+  double infinite_parameters[] = {INFINITY, -2.0};
+  status = adamw_step(state, infinite_parameters, gradient);
+  print_refusal("adamw_step() with an infinite parameter", status);
   adamw_state_destroy(state);
   return EXIT_SUCCESS;
 }

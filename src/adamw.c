@@ -11,7 +11,7 @@
 #include <math.h>
 #include <stddef.h>
 #include <allocator.h>
-#include "../include/adamw.h"
+#include "adamw_state.h"
 
 /**
  * What the library assumes about the machine. A compiler that has it otherwise
@@ -21,54 +21,29 @@ _Static_assert(INT_MAX == 2147483647, "libadamw needs an int of 32 bits: it coun
 _Static_assert(DBL_MANT_DIG == 53 && DBL_MAX_EXP == 1024, "libadamw needs the usual double of 64 bits (IEEE 754): its results depend on how that rounds");
 
 /**
- * Tell whether a number is finite and above 0.
+ * Tell whether both settings are within their limits, each alone and together.
  *
- * @param double value
- *   The number.
- *
- * @return int
- *   1 when it is, otherwise 0.
- */
-static int is_finite_positive(double value) {
-  return isfinite(value) && value > 0.0;
-}
-
-/**
- * Tell whether a number is finite and not negative.
- *
- * @param double value
- *   The number.
+ * @param const struct adamw_settings *settings
+ *   The settings.
  *
  * @return int
- *   1 when it is, otherwise 0.
+ *   1 when they are, otherwise 0; a NaN never is.
  */
-static int is_finite_non_negative(double value) {
-  return isfinite(value) && value >= 0.0;
-}
+static int adamw_settings_are_valid(const struct adamw_settings *settings) {
+  double learning_rate = settings->learning_rate;
+  if (learning_rate <= 0.0 || learning_rate > ADAMW_LARGEST_LEARNING_RATE) {
+    return 0;
+  }
 
-/**
- * Allocate an array of zeros.
- *
- * @param int count
- *   How many values it holds, at least 1.
- *
- * @return double*
- *   The array, which allocator_free() frees, or NULL when the memory is missing.
- */
-static double *allocate_zeros(int count) {
-  double *values = allocator_allocate((size_t)count, sizeof(double));
-  if (values == NULL) {
-    return NULL;
-  }
-  for (int i = 0; i < count; i++) {
-    values[i] = 0.0;
-  }
-  return values;
+  // From 1 on, a step takes all of a parameter away, or turns its sign. The product with a
+  // NaN is a NaN, which isn't below 1 either.
+  double decayed_part = learning_rate * settings->weight_decay;
+  return settings->weight_decay >= 0.0 && decayed_part < 1.0;
 }
 
 /** {@inheritdoc} */
-struct adamw_state *adamw_state_create(int parameter_count, double learning_rate, double weight_decay) {
-  if (parameter_count < 1 || !is_finite_positive(learning_rate) || !is_finite_non_negative(weight_decay)) {
+struct adamw_state *adamw_state_create(int parameter_count, const struct adamw_settings *settings) {
+  if (parameter_count < 1 || settings == NULL || !adamw_settings_are_valid(settings)) {
     return NULL;
   }
   struct adamw_state *state = allocator_allocate(1, sizeof(*state));
@@ -76,11 +51,10 @@ struct adamw_state *adamw_state_create(int parameter_count, double learning_rate
     return NULL;
   }
   state->parameter_count = parameter_count;
-  state->learning_rate = learning_rate;
-  state->weight_decay = weight_decay;
+  state->settings = *settings;
   state->step_count = 0;
-  state->first_moment = allocate_zeros(parameter_count);
-  state->second_moment = allocate_zeros(parameter_count);
+  state->first_moment = allocator_allocate_zeroed((size_t)parameter_count, sizeof(double));
+  state->second_moment = allocator_allocate_zeroed((size_t)parameter_count, sizeof(double));
   if (state->first_moment == NULL || state->second_moment == NULL) {
     adamw_state_destroy(state);
     return NULL;
@@ -200,7 +174,8 @@ static double adam_step(double learning_rate, double first_moment, double second
  *   The parameters.
  */
 static void adamw_state_move_parameters(const struct adamw_state *state, double *parameters) {
-  double decayed_part = state->learning_rate * state->weight_decay;
+  double learning_rate = state->settings.learning_rate;
+  double decayed_part = learning_rate * state->settings.weight_decay;
   double decay_factor = 1.0 - decayed_part;
   double first_correction = bias_correction(ADAMW_BETA1, state->step_count);
   double second_correction = bias_correction(ADAMW_BETA2, state->step_count);
@@ -208,16 +183,74 @@ static void adamw_state_move_parameters(const struct adamw_state *state, double 
     double first_moment = state->first_moment[i] / first_correction;
     double second_moment = state->second_moment[i] / second_correction;
     double decayed_parameter = parameters[i] * decay_factor;
-    parameters[i] = decayed_parameter - adam_step(state->learning_rate, first_moment, second_moment);
+    parameters[i] = decayed_parameter - adam_step(learning_rate, first_moment, second_moment);
   }
+}
+
+/**
+ * Tell whether every value of an array is a number from -limit to limit.
+ *
+ * @param const double *values
+ *   The values.
+ * @param int count
+ *   How many there are.
+ * @param double limit
+ *   The largest size that is allowed.
+ *
+ * @return int
+ *   1 when every value is, otherwise 0.
+ */
+static int are_within(const double *values, int count, double limit) {
+  for (int i = 0; i < count; i++) {
+    if (isnan(values[i]) || fabs(values[i]) > limit) {
+      return 0;
+    }
+  }
+  return 1;
+}
+
+/**
+ * Tell whether a step can be taken. With the limits that it asks, and with those of
+ * the settings, no number inside a step can overflow, so nothing has to be checked
+ * after it:
+ *
+ * - The corrected second moment is a weighted mean of squared gradients, so it is at
+ *   most 1e308. The corrected first moment is one of gradients: at most 1e154.
+ * - The corrected first moment is at most 7.28 times the root of the corrected second
+ *   one, whatever the gradients are. That is the inequality of Cauchy and Schwarz for
+ *   the weights of the two means.
+ * - So Adam moves a parameter by at most 7.28 times the learning rate, 7.28e100.
+ * - The weight decay only makes a parameter smaller, and 7.28e100 is far less than
+ *   half of the last bit of DBL_MAX. So even that parameter stays finite.
+ *
+ * @param const struct adamw_state *state
+ *   The state, or NULL.
+ * @param const double *parameters
+ *   The parameters, or NULL.
+ * @param const double *gradient
+ *   The gradient, or NULL.
+ *
+ * @return int
+ *   1 when it can, otherwise 0.
+ */
+static int adamw_step_is_allowed(const struct adamw_state *state, const double *parameters, const double *gradient) {
+  if (state == NULL || parameters == NULL || gradient == NULL) {
+    return 0;
+  }
+  if (!are_within(gradient, state->parameter_count, ADAMW_LARGEST_GRADIENT)) {
+    return 0;
+  }
+  return are_within(parameters, state->parameter_count, DBL_MAX);
 }
 
 /** {@inheritdoc} */
 int adamw_step(struct adamw_state *state, double *parameters, const double *gradient) {
-  if (state == NULL || parameters == NULL || gradient == NULL) {
+  if (!adamw_step_is_allowed(state, parameters, gradient)) {
     return 1;
   }
   state->step_count = state->step_count + 1;
+  // The moments take the whole gradient before the first parameter changes, because
+  // both may be one array.
   adamw_state_update_moments(state, gradient);
   adamw_state_move_parameters(state, parameters);
   return 0;

@@ -1,3 +1,8 @@
+/**
+ * @file main.c
+ * @brief The unit tests of libadamw.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
@@ -5,6 +10,7 @@
 #include <test.h>
 #include "allocation_unit_tests.h"
 #include "adamw_unit_tests.h"
+#include "limits_unit_tests.h"
 
 /**
  * Room for the name of a check: its text, and two numbers of up to 20 digits.
@@ -30,7 +36,8 @@ int main(void) {
   }
 
   int (*groups[])(void) = {
-    run_adamw_unit_tests
+    run_adamw_unit_tests,
+    run_limits_unit_tests
   };
   for (size_t i = 0; i < sizeof(groups) / sizeof(groups[0]); i++) {
     const int status = groups[i]();
