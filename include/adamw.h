@@ -101,7 +101,7 @@ struct adamw_state;
  *   below 1, without settings, for settings outside their limits, or when the
  *   memory is missing.
  */
-struct adamw_state *adamw_state_create(int parameter_count, const struct adamw_settings *settings);
+struct adamw_state* adamw_state_create(int parameter_count, const struct adamw_settings *settings);
 
 /**
  * Free a state.

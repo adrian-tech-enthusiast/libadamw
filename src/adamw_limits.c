@@ -44,7 +44,7 @@ int adamw_internal_settings_are_valid(const struct adamw_settings *settings) {
   // From 1 on, a step takes all of a parameter away, or turns its sign.
   double decayed_part = learning_rate * weight_decay;
   int is_weight_decay_valid = weight_decay >= 0.0 && decayed_part < 1.0;
-  return is_learning_rate_valid && is_weight_decay_valid;
+  return is_learning_rate_valid != 0 && is_weight_decay_valid != 0;
 }
 
 /**

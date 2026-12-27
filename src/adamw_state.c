@@ -10,7 +10,7 @@
 #include "adamw_state.h"
 
 /** {@inheritdoc} */
-struct adamw_state *adamw_state_create(int parameter_count, const struct adamw_settings *settings) {
+struct adamw_state* adamw_state_create(int parameter_count, const struct adamw_settings *settings) {
   if (parameter_count < 1 || settings == NULL || !adamw_internal_settings_are_valid(settings)) {
     return NULL;
   }
