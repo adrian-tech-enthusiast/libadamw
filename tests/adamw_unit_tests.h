@@ -1,3 +1,8 @@
+/**
+ * @file adamw_unit_tests.h
+ * @brief The unit tests of a state's start and of the numbers that a step gives.
+ */
+
 #ifndef ADAMW_UNIT_TESTS_H
 #define ADAMW_UNIT_TESTS_H
 

@@ -1,8 +1,13 @@
+/**
+ * @file adamw_unit_tests.c
+ * @brief The unit tests of a state's start and of the numbers that a step gives.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <math.h>
 #include <test.h>
-#include "../include/adamw.h"
+#include "../src/adamw_state.h"
 #include "adamw_unit_tests.h"
 
 /**
@@ -18,6 +23,24 @@
  */
 #define ADAMW_TEST_LEARNING_RATE 0.1
 #define ADAMW_TEST_WEIGHT_DECAY 0.01
+
+/**
+ * Create a state for two settings.
+ *
+ * @param int parameter_count
+ *   The number of parameters.
+ * @param double learning_rate
+ *   The learning rate.
+ * @param double weight_decay
+ *   The weight decay.
+ *
+ * @return struct adamw_state*
+ *   What adamw_state_create() gives.
+ */
+static struct adamw_state *create_state(int parameter_count, double learning_rate, double weight_decay) {
+  const struct adamw_settings settings = {.learning_rate = learning_rate, .weight_decay = weight_decay};
+  return adamw_state_create(parameter_count, &settings);
+}
 
 /**
  * One call of adamw_state_create() that is refused for one of its numbers.
@@ -56,15 +79,15 @@ static int check_adamw_state_create_validation(void) {
   int failures = 0;
 
   // Invalid arguments give no state.
-  const struct adamw_state *refused = adamw_state_create(0, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  const struct adamw_state *refused = create_state(0, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
   failures += unit_test_report("adamw_state_create()", refused == NULL, "it refuses 0 parameters");
-  refused = adamw_state_create(-2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  refused = create_state(-2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
   failures += unit_test_report("adamw_state_create()", refused == NULL, "it refuses a negative number of parameters");
-  refused = adamw_state_create(2, 0.0, ADAMW_TEST_WEIGHT_DECAY);
+  refused = create_state(2, 0.0, ADAMW_TEST_WEIGHT_DECAY);
   failures += unit_test_report("adamw_state_create()", refused == NULL, "it refuses a learning rate of 0");
-  refused = adamw_state_create(2, -0.1, ADAMW_TEST_WEIGHT_DECAY);
+  refused = create_state(2, -0.1, ADAMW_TEST_WEIGHT_DECAY);
   failures += unit_test_report("adamw_state_create()", refused == NULL, "it refuses a negative learning rate");
-  refused = adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, -0.01);
+  refused = create_state(2, ADAMW_TEST_LEARNING_RATE, -0.01);
   failures += unit_test_report("adamw_state_create()", refused == NULL, "it refuses a negative weight decay");
 
   // Destroying NULL does nothing and must not crash.
@@ -72,7 +95,7 @@ static int check_adamw_state_create_validation(void) {
 
   // A created state starts at step zero with its two moments at zero, and
   // keeps the block's size and hyperparameters.
-  struct adamw_state *state = adamw_state_create(3, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  struct adamw_state *state = create_state(3, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
   if (state == NULL) {
     fprintf(stderr, "Error: the test could not create the AdamW state.\n");
     return EXIT_FAILURE;
@@ -81,8 +104,8 @@ static int check_adamw_state_create_validation(void) {
   failures += unit_test_array("AdamW: a created state has its first moment at 0", state->first_moment, zeros, 3, ADAMW_TEST_TOLERANCE_KNOWN);
   failures += unit_test_array("AdamW: a created state has its second moment at 0", state->second_moment, zeros, 3, ADAMW_TEST_TOLERANCE_KNOWN);
   failures += unit_test_value("AdamW: a created state is at step zero", (double)state->step_count, 0.0, 0.0);
-  failures += unit_test_value("AdamW: a created state keeps its learning rate", state->learning_rate, ADAMW_TEST_LEARNING_RATE, 0.0);
-  failures += unit_test_value("AdamW: a created state keeps its weight decay", state->weight_decay, ADAMW_TEST_WEIGHT_DECAY, 0.0);
+  failures += unit_test_value("AdamW: a created state keeps its learning rate", state->settings.learning_rate, ADAMW_TEST_LEARNING_RATE, 0.0);
+  failures += unit_test_value("AdamW: a created state keeps its weight decay", state->settings.weight_decay, ADAMW_TEST_WEIGHT_DECAY, 0.0);
 
   adamw_state_destroy(state);
   if (failures > 0) {
@@ -101,7 +124,7 @@ static int check_adamw_state_create_validation(void) {
  */
 static int check_adamw_state_create_finite(void) {
   // The call that every row changes in one number.
-  struct adamw_state *accepted_state = adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  struct adamw_state *accepted_state = create_state(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
   if (accepted_state == NULL) {
     return unit_test_report("adamw_state_create()", 0, "it accepts two finite numbers");
   }
@@ -118,7 +141,7 @@ static int check_adamw_state_create_finite(void) {
   const size_t row_count = sizeof(rows) / sizeof(rows[0]);
   int failures = 0;
   for (size_t i = 0; i < row_count; i++) {
-    struct adamw_state *state = adamw_state_create(2, rows[i].learning_rate, rows[i].weight_decay);
+    struct adamw_state *state = create_state(2, rows[i].learning_rate, rows[i].weight_decay);
     const int is_refused = (state == NULL);
     adamw_state_destroy(state);
     failures += unit_test_report("adamw_state_create() refuses", is_refused, rows[i].name);
@@ -173,7 +196,7 @@ static int check_adamw_step_known_answer(void) {
   // the weight decay 0.01, stepped twice with the gradients (0.5, 2) and
   // (-0.25, 1). Every expected value below is computed by hand from the
   // update's formulas with the library's named constants.
-  struct adamw_state *state = adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  struct adamw_state *state = create_state(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
   if (state == NULL) {
     fprintf(stderr, "Error: the test could not create the AdamW state.\n");
     return EXIT_FAILURE;
@@ -252,7 +275,7 @@ static int check_adamw_step_weight_decay_only(void) {
   // stay at zero and only the decay moves the parameters, each step by the
   // factor 1 - lr * wd = 0.999. Hand-computed: after two steps the
   // parameters are 2 * 0.999 * 0.999 and -0.5 * 0.999 * 0.999.
-  struct adamw_state *state = adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  struct adamw_state *state = create_state(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
   if (state == NULL) {
     fprintf(stderr, "Error: the test could not create the AdamW state.\n");
     return EXIT_FAILURE;
@@ -294,7 +317,7 @@ static int check_adamw_step_zero_gradient_zero_decay(void) {
   // The boundary: with a zero gradient and no weight decay, every term of
   // the update is zero, so the parameters must not move at all, bit for
   // bit.
-  struct adamw_state *state = adamw_state_create(3, ADAMW_TEST_LEARNING_RATE, 0.0);
+  struct adamw_state *state = create_state(3, ADAMW_TEST_LEARNING_RATE, 0.0);
   if (state == NULL) {
     fprintf(stderr, "Error: the test could not create the AdamW state.\n");
     return EXIT_FAILURE;
@@ -331,8 +354,8 @@ static int check_adamw_step_determinism(void) {
   const double gradients[][2] = {{0.5, -0.25}, {-1.0, 0.75}, {0.125, 2.0}};
   double parameters_first[] = {1.0, -2.0};
   double parameters_second[] = {1.0, -2.0};
-  struct adamw_state *state_first = adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
-  struct adamw_state *state_second = adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  struct adamw_state *state_first = create_state(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  struct adamw_state *state_second = create_state(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
   if (state_first == NULL || state_second == NULL) {
     fprintf(stderr, "Error: the test could not create the AdamW states.\n");
     adamw_state_destroy(state_first);
@@ -379,7 +402,7 @@ static int check_adamw_step_validation(void) {
 
   // A real state refuses a NULL argument anywhere, and a refused step leaves
   // the state untouched, counter included.
-  struct adamw_state *state = adamw_state_create(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
+  struct adamw_state *state = create_state(2, ADAMW_TEST_LEARNING_RATE, ADAMW_TEST_WEIGHT_DECAY);
   if (state == NULL) {
     fprintf(stderr, "Error: the test could not create the AdamW state.\n");
     return EXIT_FAILURE;

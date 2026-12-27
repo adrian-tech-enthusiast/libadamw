@@ -15,6 +15,8 @@ same output.
 - **Close to the paper:** the code names the line of the algorithm that each of its steps follows.
 - **Known answers:** the tests compare the update with values computed by hand.
 - **Repeatable:** a step draws nothing at random, so two runs give the same bits.
+- **A step as a whole, or not at all:** a step that could give an infinite number is refused, and a
+  refused step changes neither the parameters nor the state.
 - **Flat arrays:** `adamw_step()` takes an array of parameters and an array of gradients of the same
   length.
 
@@ -38,7 +40,7 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [1.3.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v1.3.0) or later | gives the memory, and lets your program replace where it comes from |
 
 ## Installation
 
@@ -79,7 +81,8 @@ It makes one step over two parameters:
 int main(void) {
   // A 2-value parameter block, a learning rate of 0.1 and a weight decay of
   // 0.01. The state holds the two moments, zero to start.
-  struct adamw_state *state = adamw_state_create(2, 0.1, 0.01);
+  const struct adamw_settings settings = {.learning_rate = 0.1, .weight_decay = 0.01};
+  struct adamw_state *state = adamw_state_create(2, &settings);
   if (state == NULL) {
     fprintf(stderr, "Failed to create the AdamW state.\n");
     return EXIT_FAILURE;
@@ -123,18 +126,27 @@ Each function is described in [`include/adamw.h`](include/adamw.h).
 
 | Function | What it does |
 |---|---|
-| `struct adamw_state *adamw_state_create(int parameter_count, double learning_rate, double weight_decay)` | Creates the optimizer state for a block of `parameter_count` values; the two moments start at zero and the step counter at zero; NULL for a count below 1, a learning rate that is not finite and positive, a weight decay that is negative or not finite, or when the memory is missing. |
-| `void adamw_state_destroy(struct adamw_state *state)` | Frees a state; NULL does nothing. |
-| `int adamw_step(struct adamw_state *state, double *parameters, const double *gradient)` | One step over `parameters` in place with `gradient`, both of `parameter_count` values; returns 0 on success, 1 on a NULL argument, leaving the state untouched. |
+| `struct adamw_state *adamw_state_create(int parameter_count, const struct adamw_settings *settings)` | Creates the state of a block of `parameter_count` parameters, before its first step. Gives `NULL` for a count below 1, for settings outside their limits, and when the memory is missing. |
+| `void adamw_state_destroy(struct adamw_state *state)` | Frees a state; `NULL` does nothing. |
+| `int adamw_step(struct adamw_state *state, double *parameters, const double *gradient)` | Takes one step over `parameters` in place, and returns 0. Returns 1 and changes nothing for a `NULL` pointer, and for a parameter or a gradient outside its limits. |
+
+A block has two settings, in `struct adamw_settings`: `double learning_rate` and
+`double weight_decay`. The state keeps a copy of them.
+
+| What | Limits |
+|---|---|
+| the learning rate | above 0, and at most `ADAMW_LARGEST_LEARNING_RATE`, `1e100` |
+| the weight decay | at least 0, and its product with the learning rate is below 1 |
+| each value of the gradient | from `-ADAMW_LARGEST_GRADIENT` to `ADAMW_LARGEST_GRADIENT`, `1e154` |
+| each parameter | finite |
+
+Within these limits no number of a step can overflow, so every parameter stays finite.
 
 The named constants: `ADAMW_BETA1` is `0.9`, `ADAMW_BETA2` is `0.999` and `ADAMW_EPSILON` is `1e-8`,
 the values the common implementations use by default.
 
-The state is public: `struct adamw_state` holds `int parameter_count`, `double learning_rate`,
-`double weight_decay`, `int64_t step_count`, and the two moments `double *first_moment` and
-`double *second_moment`, one value per parameter. The state owns its two moments;
-`adamw_state_destroy` releases both. The parameters are the caller's: the step updates them in
-place.
+The parameters are the caller's, and the state holds everything else that a block needs from one step
+to the next. The parameters and the gradient may be one array.
 
 One step, per parameter value `theta` with the gradient `g`, at the step `t` (counted from one):
 

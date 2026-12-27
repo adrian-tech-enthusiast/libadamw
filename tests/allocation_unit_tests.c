@@ -1,14 +1,24 @@
+/**
+ * @file allocation_unit_tests.c
+ * @brief The unit tests of what happens when the memory is missing.
+ */
+
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <test.h>
-#include "../include/adamw.h"
+#include "../src/adamw_state.h"
 #include "allocation_unit_tests.h"
 
 /**
  * Room for the name of a check: its text, and two numbers of up to 20 digits.
  */
 #define NAME_SIZE 128
+
+/**
+ * The settings of every state here.
+ */
+static const struct adamw_settings job_settings = {.learning_rate = 0.1, .weight_decay = 0.01};
 
 /**
  * How a job can end.
@@ -53,7 +63,7 @@ struct allocating_job {
  *   How the job ended.
  */
 static enum job_result create_state(void) {
-  struct adamw_state *state = adamw_state_create(2, 0.1, 0.01);
+  struct adamw_state *state = adamw_state_create(2, &job_settings);
   if (state == NULL) {
     return JOB_REFUSED;
   }
@@ -69,7 +79,7 @@ static enum job_result create_state(void) {
  *   How the job ended.
  */
 static enum job_result make_steps(void) {
-  struct adamw_state *state = adamw_state_create(2, 0.1, 0.01);
+  struct adamw_state *state = adamw_state_create(2, &job_settings);
   if (state == NULL) {
     return JOB_REFUSED;
   }
