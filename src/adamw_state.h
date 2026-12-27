@@ -1,8 +1,9 @@
 /**
  * @file adamw_state.h
- * @brief What the state of a block holds.
+ * @brief What the state of a block holds between its steps.
  *
- * Only the library's own files use it, and the tests that look at the moments.
+ * adamw_step.c reads and changes it. Only the library's own files see it, and the tests that
+ * look at the moments.
  */
 
 #ifndef ADAMW_STATE_H

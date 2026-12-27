@@ -30,10 +30,12 @@ same output.
 
 What is different:
 
-- **The weight decay is multiplied by the learning rate:** a step takes `learning_rate * weight_decay`
-  of each parameter away. Line 12 of algorithm 2 takes the paper's lambda of it away, whatever the
-  learning rate is. So lambda is `learning_rate * weight_decay` here.
-- **No schedule:** the paper multiplies the whole step by a schedule multiplier. Here it is always 1.
+- **The weight decay is multiplied by the learning rate:** a step takes
+  `learning_rate * weight_decay` of each parameter away. Line 12 of algorithm 2 takes the paper's
+  lambda of it away, whatever the learning rate is. So lambda is `learning_rate * weight_decay`
+  here.
+- **No schedule:** the paper multiplies the whole step by a schedule multiplier. Here it
+  is always 1.
 
 ## Requirements
 
@@ -152,8 +154,8 @@ Within these limits no number of a step can overflow, so every parameter stays f
 The named constants: `ADAMW_BETA1` is `0.9`, `ADAMW_BETA2` is `0.999` and `ADAMW_EPSILON` is `1e-8`,
 as in line 1 of algorithm 2.
 
-The parameters are the caller's, and the state holds everything else that a block needs from one step
-to the next. The parameters and the gradient may be one array.
+The parameters are the caller's, and the state holds everything else that a block needs from one
+step to the next. The parameters and the gradient may be one array.
 
 One step, per parameter value `theta` with the gradient `g`, at the step `t` (counted from one):
 
@@ -165,6 +167,23 @@ v_hat = v_t / (1 - beta2^t)
 theta = theta * (1 - learning_rate * weight_decay)
 theta = theta - learning_rate * m_hat / (sqrt(v_hat) + epsilon)
 ```
+
+## How it is built
+
+The library has three parts, one file each in `src/`. Each file calls only those above it in this
+table:
+
+| File | Its part |
+|---|---|
+| `adamw_limits.c` | which settings and which steps are allowed, and why no number can overflow within these limits |
+| `adamw_state.c` | what a block keeps from one step to the next: its settings, the number of its steps, and two moments for each parameter |
+| `adamw_step.c` | the step, in the order of the paper's lines |
+
+This is the way of `adamw_step()`:
+
+1. It asks `adamw_limits.c` whether the step is allowed. When it isn't, nothing has changed yet.
+2. It counts the step, and both moments of each parameter take the gradient.
+3. It corrects the moments, and moves each parameter by them and by the weight decay.
 
 ## From version 2 to version 3
 
@@ -178,11 +197,18 @@ Every other step gives the same result as before, bit for bit.
 | A step with a gradient above `1e154` in size, or with a parameter that isn't finite, returned 0 | It returns 1 and changes nothing: look at the status |
 | With a gradient that starts before the parameters in the same memory, a step took parameters that it had just changed for gradients | It takes the gradient that was there before the call |
 
+## Contributing
+
+Bug reports and pull requests are welcome.
+
+1. Fork the repository, and create a branch for your change.
+2. Make the change with a test for it, and run `.github/build.sh`, which builds the library and runs
+   the tests.
+3. Open a pull request that says what you changed and why.
+
 ## License
 
-All rights are reserved: nobody may use, copy, change, merge, publish or distribute this library, or
-a part of it, without a separate written agreement with the copyright holder. See
-[LICENSE](LICENSE).
+This library is licensed under the GNU General Public License v3.0. See [LICENSE](LICENSE).
 
 ## Contact
 
