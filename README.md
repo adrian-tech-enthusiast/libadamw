@@ -135,7 +135,7 @@ Each function is described in [`include/adamw.h`](include/adamw.h).
 
 | Function | What it does |
 |---|---|
-| `struct adamw_state *adamw_state_create(int parameter_count, const struct adamw_settings *settings)` | Creates the state of a block of `parameter_count` parameters, before its first step. Gives `NULL` for a count below 1, for settings outside their limits, and when the memory is missing. |
+| `struct adamw_state* adamw_state_create(int parameter_count, const struct adamw_settings *settings)` | Creates the state of a block of `parameter_count` parameters, before its first step. Gives `NULL` for a count below 1, for settings outside their limits, and when the memory is missing. |
 | `void adamw_state_destroy(struct adamw_state *state)` | Frees a state; `NULL` does nothing. |
 | `int adamw_step(struct adamw_state *state, double *parameters, const double *gradient)` | Takes one step over `parameters` in place, and returns 0. Returns 1 and changes nothing for a `NULL` pointer, and for a parameter or a gradient outside its limits. |
 

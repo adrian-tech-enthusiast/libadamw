@@ -9,7 +9,6 @@
 #include <test.h>
 #include "../include/adamw.h"
 #include "allocation_unit_tests.h"
-#include "test_memory.h"
 
 /**
  * How often a state asks for memory: for itself, and for each of its two moments.
@@ -47,7 +46,7 @@ static enum allocator_job_result create_and_step(void *context) {
 
 /** {@inheritdoc} */
 int run_allocation_unit_tests(void) {
-  struct allocator_counter *counter = test_memory_counter();
+  struct allocator_counter *counter = allocator_counter_of_program();
   const struct allocator_counter_report report = allocator_counter_fail_each(counter, create_and_step, NULL, MOST_ROUNDS);
   int failures = unit_test_report("a state and two steps", report.failed_count == STATE_REQUESTS, "they ask for memory 3 times");
   failures += unit_test_report("adamw_state_create()", report.wrong_count == 0, "it gives NULL for each request that fails, and leaves no block");
