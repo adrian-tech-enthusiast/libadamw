@@ -200,7 +200,8 @@ static double adam_step(double learning_rate, double first_moment, double second
  *   The parameters.
  */
 static void adamw_state_move_parameters(const struct adamw_state *state, double *parameters) {
-  double decay_factor = 1.0 - state->learning_rate * state->weight_decay;
+  double decayed_part = state->learning_rate * state->weight_decay;
+  double decay_factor = 1.0 - decayed_part;
   double first_correction = bias_correction(ADAMW_BETA1, state->step_count);
   double second_correction = bias_correction(ADAMW_BETA2, state->step_count);
   for (int i = 0; i < state->parameter_count; i++) {
