@@ -264,6 +264,7 @@ int adamw_step(struct adamw_state *state, double *parameters, const double *grad
     return 1;
   }
   state->step_count = state->step_count + 1;
+
   // The moments take the whole gradient before the first parameter changes, because
   // both may be one array.
   adamw_state_update_moments(state, gradient);

@@ -195,6 +195,9 @@ static int check_no_gradient(const char *name, double weight_decay, const double
  */
 static int check_null(void) {
   struct adamw_state *state = adamw_state_create(2, &usual_settings);
+  if (state == NULL) {
+    return unit_test_report("adamw_state_create()", 0, "it gives a state for the refused steps");
+  }
   double parameters[] = {1.0, -2.0};
   const double gradient[] = {0.5, 2.0};
   int status = adamw_step(NULL, parameters, gradient);
