@@ -56,12 +56,12 @@ uses libadamw doesn't need it:
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libadamw/releases). These commands
-install version 3.0.1:
+install version 3.0.2:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v3.0.1
+   VERSION=v3.0.2
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libadamw/releases/download/$VERSION/libadamw.so -o /usr/local/lib/libadamw.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libadamw/$VERSION/include/adamw.h -o /usr/local/include/adamw.h
    ```
@@ -80,7 +80,7 @@ To put the library into your program instead, download `libadamw.a` from the sam
 gcc -o my_program my_program.c libadamw.a liballocator.a -lm
 ```
 
-To build both yourself, clone the repository, run `.github/build.sh`, and then
+To build the library yourself, clone the repository, run `.github/build.sh`, and then
 `sudo .github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
