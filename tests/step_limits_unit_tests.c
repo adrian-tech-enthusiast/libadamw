@@ -8,6 +8,7 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <num.h>
 #include <test.h>
 #include "../src/adamw_state.h"
 #include "step_limits_unit_tests.h"
@@ -84,44 +85,6 @@ struct block {
 static const struct block usual_block = {.parameters = {1.0, -2.0, 0.5}, .gradient = {0.5, 2.0, -0.25}};
 
 /**
- * Tell whether every value is finite.
- *
- * @param const double *values
- *   The values, BLOCK_SIZE of them.
- *
- * @return int
- *   1 when it is so, otherwise 0.
- */
-static int are_finite(const double *values) {
-  for (size_t i = 0; i < BLOCK_SIZE; i++) {
-    if (!isfinite(values[i])) {
-      return 0;
-    }
-  }
-  return 1;
-}
-
-/**
- * Tell whether two arrays hold the same numbers, bit for bit.
- *
- * @param const double *first
- *   The one array, of BLOCK_SIZE numbers.
- * @param const double *second
- *   The other array.
- *
- * @return int
- *   1 when they do, otherwise 0.
- */
-static int are_same_numbers(const double *first, const double *second) {
-  for (size_t i = 0; i < BLOCK_SIZE; i++) {
-    if (!unit_test_is_same_number(first[i], second[i])) {
-      return 0;
-    }
-  }
-  return 1;
-}
-
-/**
  * Tell whether two states hold the same numbers, bit for bit.
  *
  * @param const struct adamw_state *first
@@ -133,8 +96,8 @@ static int are_same_numbers(const double *first, const double *second) {
  *   1 when they do, otherwise 0.
  */
 static int are_same_states(const struct adamw_state *first, const struct adamw_state *second) {
-  int is_same_first_moment = are_same_numbers(first->first_moment, second->first_moment);
-  int is_same_second_moment = are_same_numbers(first->second_moment, second->second_moment);
+  int is_same_first_moment = unit_test_are_same_numbers(first->first_moment, second->first_moment, BLOCK_SIZE);
+  int is_same_second_moment = unit_test_are_same_numbers(first->second_moment, second->second_moment, BLOCK_SIZE);
   return is_same_first_moment != 0 && is_same_second_moment != 0 && first->step_count == second->step_count;
 }
 
@@ -175,7 +138,7 @@ static struct adamw_state* create_stepped_state(void) {
 static int check_refusal(const char *name, struct adamw_state *state, const struct adamw_state *untouched_state, const struct block *refused_block) {
   struct block block = *refused_block;
   int status = adamw_step(state, block.parameters, block.gradient);
-  int is_same_block = are_same_numbers(block.parameters, refused_block->parameters);
+  int is_same_block = unit_test_are_same_numbers(block.parameters, refused_block->parameters, BLOCK_SIZE);
   int is_same_state = are_same_states(state, untouched_state);
   int failures = unit_test_report(name, status == 1, "the step is refused");
   failures += unit_test_report(name, is_same_block != 0 && is_same_state != 0, "neither the parameters nor the state changed");
@@ -200,7 +163,7 @@ static int check_next_step(const char *name, struct adamw_state *state, struct a
   struct block expected_block = usual_block;
   int status = adamw_step(state, block.parameters, block.gradient);
   status += adamw_step(untouched_state, expected_block.parameters, expected_block.gradient);
-  int is_same_step = are_same_numbers(block.parameters, expected_block.parameters);
+  int is_same_step = unit_test_are_same_numbers(block.parameters, expected_block.parameters, BLOCK_SIZE);
   return unit_test_report(name, status == 0 && is_same_step != 0, "the next step goes on as if the refused one had never been there");
 }
 
@@ -248,9 +211,9 @@ static int check_accepted_step(const char *name, const struct block *accepted_bl
   }
   struct block block = *accepted_block;
   int status = adamw_step(state, block.parameters, block.gradient);
-  int is_finite_result = are_finite(block.parameters);
-  is_finite_result = is_finite_result != 0 && are_finite(state->first_moment);
-  is_finite_result = is_finite_result != 0 && are_finite(state->second_moment);
+  int is_finite_result = num_are_finite(block.parameters, BLOCK_SIZE);
+  is_finite_result = is_finite_result != 0 && num_are_finite(state->first_moment, BLOCK_SIZE);
+  is_finite_result = is_finite_result != 0 && num_are_finite(state->second_moment, BLOCK_SIZE);
   adamw_state_destroy(state);
   return unit_test_report(name, status == 0 && is_finite_result != 0, "the step is taken, and every number is finite");
 }
@@ -364,7 +327,7 @@ static int check_long_run(void) {
     taken_count += (status == 0) ? 1 : 0;
     gradient[2] = -gradient[2];
   }
-  int is_finite_result = are_finite(state->first_moment) && are_finite(state->second_moment);
+  int is_finite_result = num_are_finite(state->first_moment, BLOCK_SIZE) && num_are_finite(state->second_moment, BLOCK_SIZE);
   adamw_state_destroy(state);
   return unit_test_report("adamw_step()", taken_count == LONG_RUN && is_finite_result != 0, "it takes every step of a long run at the limits");
 }
