@@ -59,7 +59,7 @@ static double next_second_moment(double moment, double gradient) {
  * @param const double *gradient
  *   The gradient, one value for each parameter.
  */
-static void adamw_state_update_moments(struct adamw_state *state, const double *gradient) {
+static void update_moments(struct adamw_state *state, const double *gradient) {
   for (int i = 0; i < state->parameter_count; i++) {
     state->first_moment[i] = next_first_moment(state->first_moment[i], gradient[i]);
     state->second_moment[i] = next_second_moment(state->second_moment[i], gradient[i]);
@@ -113,7 +113,7 @@ static double adam_step(double learning_rate, double first_moment, double second
  * @param double *parameters
  *   The parameters.
  */
-static void adamw_state_move_parameters(const struct adamw_state *state, double *parameters) {
+static void move_parameters(const struct adamw_state *state, double *parameters) {
   double learning_rate = state->settings.learning_rate;
   double decayed_part = learning_rate * state->settings.weight_decay;
   double decay_factor = 1.0 - decayed_part;
@@ -136,7 +136,7 @@ int adamw_step(struct adamw_state *state, double *parameters, const double *grad
 
   // The moments take the whole gradient before the first parameter changes, because
   // both may be one array.
-  adamw_state_update_moments(state, gradient);
-  adamw_state_move_parameters(state, parameters);
+  update_moments(state, gradient);
+  move_parameters(state, parameters);
   return 0;
 }
