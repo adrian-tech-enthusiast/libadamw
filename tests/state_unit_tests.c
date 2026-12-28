@@ -16,6 +16,7 @@
  * One call of adamw_state_create(), and whether it is accepted.
  */
 struct create_case {
+
   /**
    * What the case is, for the line of the check.
    *

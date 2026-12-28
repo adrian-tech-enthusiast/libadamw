@@ -17,6 +17,7 @@
  * The state of the reference. All of it starts at 0, but for the settings.
  */
 struct adamw_reference {
+
   /**
    * The settings.
    *

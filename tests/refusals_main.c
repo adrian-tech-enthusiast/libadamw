@@ -21,6 +21,7 @@ static const struct adamw_settings accepted_settings = {.learning_rate = 0.1, .w
  * Settings that are refused, and what is wrong with them.
  */
 struct refused_settings {
+
   /**
    * What the call is.
    *
