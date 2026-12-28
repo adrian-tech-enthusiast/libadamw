@@ -43,7 +43,14 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.0.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.0.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.1.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.1.0) or later | gives the memory, and lets your program replace where it comes from |
+
+The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program that
+uses libadamw doesn't need it:
+
+| Library | Version | What it does here |
+|---|---|---|
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.0.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.0.0) or later | answers small questions about numbers |
 
 ## Installation
 
@@ -73,8 +80,8 @@ To put the library into your program instead, download `libadamw.a` from the sam
 gcc -o my_program my_program.c libadamw.a liballocator.a -lm
 ```
 
-To build both yourself, clone the repository and run `.github/build.sh install`, which writes to
-`/usr/local`, or to the folder in `PREFIX`.
+To build both yourself, clone the repository, run `.github/build.sh`, and then
+`sudo .github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
 
 ## Usage
 

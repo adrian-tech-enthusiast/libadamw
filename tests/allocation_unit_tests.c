@@ -47,8 +47,14 @@ static enum allocator_job_result create_and_step(void *context) {
 /** {@inheritdoc} */
 int run_allocation_unit_tests(void) {
   struct allocator_counter *counter = allocator_counter_of_program();
-  const struct allocator_counter_report report = allocator_counter_fail_each(counter, create_and_step, NULL, MOST_ROUNDS);
-  int failures = unit_test_report("a state and two steps", report.failed_count == STATE_REQUESTS, "they ask for memory 3 times");
-  failures += unit_test_report("adamw_state_create()", report.wrong_count == 0, "it gives NULL for each request that fails, and leaves no block");
+  char text[ALLOCATOR_COUNTER_TEXT_SIZE];
+  struct allocator_counter_report report = allocator_counter_fail_each(counter, create_and_step, NULL, MOST_ROUNDS);
+  int is_right = allocator_counter_describe(&report, STATE_REQUESTS, text, sizeof(text));
+  int failures = unit_test_report("a state and two steps", is_right, text);
+
+  // The same, but no request after the failing one is granted.
+  report = allocator_counter_fail_from_each(counter, create_and_step, NULL, MOST_ROUNDS);
+  is_right = allocator_counter_describe(&report, STATE_REQUESTS, text, sizeof(text));
+  failures += unit_test_report("a state and two steps, with no memory after that", is_right, text);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -22,8 +22,8 @@
 
 #include <float.h>
 #include <limits.h>
-#include <math.h>
 #include <stddef.h>
+#include <num.h>
 #include "../include/adamw.h"
 #include "adamw_limits.h"
 #include "adamw_state.h"
@@ -47,51 +47,14 @@ int adamw_internal_settings_are_valid(const struct adamw_settings *settings) {
   return is_learning_rate_valid != 0 && is_weight_decay_valid != 0;
 }
 
-/**
- * Tell whether a value is from -limit to limit.
- *
- * @param double value
- *   The value.
- * @param double limit
- *   The largest size that is allowed.
- *
- * @return int
- *   1 when it is, otherwise 0; a NaN never is.
- */
-static int is_within(double value, double limit) {
-  double size = fabs(value);
-  return size <= limit;
-}
-
-/**
- * Tell whether every value of an array is from -limit to limit.
- *
- * @param const double *values
- *   The values.
- * @param int count
- *   How many there are.
- * @param double limit
- *   The largest size that is allowed.
- *
- * @return int
- *   1 when every value is, otherwise 0.
- */
-static int are_within(const double *values, int count, double limit) {
-  for (int i = 0; i < count; i++) {
-    if (!is_within(values[i], limit)) {
-      return 0;
-    }
-  }
-  return 1;
-}
-
 /** {@inheritdoc} */
 int adamw_internal_step_is_allowed(const struct adamw_state *state, const double *parameters, const double *gradient) {
   if (state == NULL || parameters == NULL || gradient == NULL) {
     return 0;
   }
-  if (!are_within(gradient, state->parameter_count, ADAMW_LARGEST_GRADIENT)) {
+  size_t count = (size_t)state->parameter_count;
+  if (!num_are_within(gradient, ADAMW_LARGEST_GRADIENT, count)) {
     return 0;
   }
-  return are_within(parameters, state->parameter_count, DBL_MAX);
+  return num_are_finite(parameters, count);
 }
