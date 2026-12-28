@@ -99,8 +99,9 @@ static int check_limits(void) {
 static int check_null(void) {
   const struct adamw_state *state = adamw_state_create(2, NULL);
   int failures = unit_test_report("adamw_state_create()", state == NULL, "it refuses to work without settings");
+
+  // It has to come back from this call. There is nothing else to see.
   adamw_state_destroy(NULL);
-  failures += unit_test_report("adamw_state_destroy()", 1, "it does nothing without a state");
   return failures;
 }
 

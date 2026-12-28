@@ -48,7 +48,7 @@ struct adamw_reference {
 };
 
 /**
- * Take a step of the reference: lines 4 to 12 of algorithm 2 of Loshchilov and Hutter.
+ * Take a step of the reference: lines 4, 7 to 10 and 12 of algorithm 2 of Loshchilov and Hutter.
  *
  * @param struct adamw_reference *reference
  *   The state.
