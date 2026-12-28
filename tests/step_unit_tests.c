@@ -7,7 +7,6 @@
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 #include <test.h>
 #include "../src/adamw_state.h"
 #include "adamw_reference.h"
