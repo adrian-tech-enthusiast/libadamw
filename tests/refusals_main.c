@@ -104,7 +104,7 @@ static void refuse_without_memory(struct allocator_counter *counter) {
 }
 
 /**
- * Call adamw_step() with each argument that is refused.
+ * Call adamw_step() with each argument that is refused, and ask adamw_can_step() about two of them.
  *
  * @return int
  *   EXIT_SUCCESS, or EXIT_FAILURE when there is no state to call them with.
@@ -128,6 +128,10 @@ static int refuse_steps(void) {
   double infinite_parameters[] = {INFINITY, -2.0};
   status = adamw_step(state, infinite_parameters, gradient);
   print_refusal("adamw_step() with an infinite parameter", status);
+  int can_step = adamw_can_step(NULL, parameters, gradient);
+  print_refusal("adamw_can_step() without a state", can_step == 0);
+  can_step = adamw_can_step(state, parameters, large_gradient);
+  print_refusal("adamw_can_step() with a gradient above its limit", can_step == 0);
   adamw_state_destroy(state);
   return EXIT_SUCCESS;
 }

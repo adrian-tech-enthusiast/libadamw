@@ -7,17 +7,20 @@
 A C library with one step of the AdamW optimizer, as in
 [Loshchilov and Hutter (2019)](https://arxiv.org/abs/1711.05101). AdamW keeps Adam's moving averages
 of the gradient and of its square, with bias correction, and shrinks the weights apart from the
-gradient. A step updates a flat array of parameters in place, and the same input always gives the
-same output.
+gradient. A step updates a flat array of parameters in place, and two runs of the same program give
+the same bits.
 
 ## Features
 
 - **Close to the paper:** the code names the line of the algorithm that each of its steps follows.
 - **Known answers:** the tests compare the step with results of 60 digits, and with a second version
   that is as plain as the paper.
-- **Repeatable:** a step draws nothing at random, so two runs give the same bits.
+- **Repeatable:** a step draws nothing at random, so two runs of the same build give the same bits.
+  Another compiler or another option can change the last ones, such as `-mfma`, which joins a
+  product and a sum. So can another C library, whose `pow()` a step calls.
 - **A step as a whole, or not at all:** a step that could give an infinite number is refused, and a
-  refused step changes neither the parameters nor the state.
+  refused step changes neither the parameters nor the state. `adamw_can_step()` asks before, so that
+  the blocks of a larger model can step together or not at all.
 - **Flat arrays:** `adamw_step()` takes an array of parameters and an array of gradients of the same
   length.
 
@@ -51,6 +54,9 @@ uses libadamw doesn't need it:
 | Library | Version | What it does here |
 |---|---|---|
 | [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.5.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.5.0) or later | answers small questions about numbers |
+
+The tests also need [libtest](https://github.com/adrian-tech-enthusiast/libtest), which the same
+script fetches.
 
 ## Installation
 
@@ -142,9 +148,10 @@ Each function is described in [`include/adamw.h`](include/adamw.h).
 
 | Function | What it does |
 |---|---|
-| `struct adamw_state* adamw_state_create(int parameter_count, const struct adamw_settings *settings)` | Creates the state of a block of `parameter_count` parameters, before its first step. Gives `NULL` for a count below 1, for settings outside their limits, and when the memory is missing. |
+| `struct adamw_state* adamw_state_create(int parameter_count, const struct adamw_settings *settings)` | Creates the state of a block of `parameter_count` parameters, before its first step. Gives `NULL` for a count below 1, without settings, for settings outside their limits, and when the memory is missing. |
 | `void adamw_state_destroy(struct adamw_state *state)` | Frees a state; `NULL` does nothing. |
 | `int adamw_step(struct adamw_state *state, double *parameters, const double *gradient)` | Takes one step over `parameters` in place, and returns 0. Returns 1 and changes nothing for a `NULL` pointer, and for a parameter or a gradient outside its limits. |
+| `int adamw_can_step(const struct adamw_state *state, const double *parameters, const double *gradient)` | Tells whether `adamw_step()` would take this step: 1 when it would, otherwise 0. It changes nothing. |
 
 A block has two settings, in `struct adamw_settings`: `double learning_rate` and
 `double weight_decay`. The state keeps a copy of them.
@@ -156,7 +163,12 @@ A block has two settings, in `struct adamw_settings`: `double learning_rate` and
 | each value of the gradient | from `-ADAMW_LARGEST_GRADIENT` to `ADAMW_LARGEST_GRADIENT`, `1e154` |
 | each parameter | finite |
 
-Within these limits no number of a step can overflow, so every parameter stays finite.
+Within these limits no number of a step can overflow, so every parameter stays finite. This holds
+while numbers are rounded to the nearest one, which is the default.
+
+A model often has several blocks, each with a state of its own. When one of them refuses its step
+after another one has moved, the model is half old and half new. So ask `adamw_can_step()` for each
+block first, and step only when every answer is 1.
 
 The named constants: `ADAMW_BETA1` is `0.9`, `ADAMW_BETA2` is `0.999` and `ADAMW_EPSILON` is `1e-8`,
 as in line 1 of algorithm 2.
@@ -194,8 +206,6 @@ This is the way of `adamw_step()`:
 
 ## From version 2 to version 3
 
-Every other step gives the same result as before, bit for bit.
-
 | Version 2 | Version 3 |
 |---|---|
 | `adamw_state_create(count, learning_rate, weight_decay)` | `adamw_state_create(count, &settings)`; the compiler reports each old call |
@@ -203,6 +213,8 @@ Every other step gives the same result as before, bit for bit.
 | A learning rate above `1e100`, or a product of 1 or more of the learning rate and the weight decay, gave a state | `adamw_state_create()` gives `NULL` |
 | A step with a gradient above `1e154` in size, or with a parameter that isn't finite, returned 0 | It returns 1 and changes nothing: look at the status |
 | With a gradient that starts before the parameters in the same memory, a step took parameters that it had just changed for gradients | It takes the gradient that was there before the call |
+
+A step that is in none of these rows gives the same bits as in version 2.
 
 ## Contributing
 

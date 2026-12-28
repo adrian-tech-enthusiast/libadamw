@@ -8,14 +8,18 @@
  * - **A step:** each value of the gradient is at most 1e154 in size, and each parameter is
  *   finite.
  *
- * So every number of a step stays finite, and nothing has to be checked after it:
+ * So every number of a step stays finite, and nothing has to be checked after it. This holds
+ * while numbers are rounded to the nearest one, which is the default:
  *
  * - The corrected second moment is a weighted mean of squared gradients, so it is at
  *   most 1e308. The corrected first moment is one of gradients: at most 1e154.
- * - The corrected first moment is at most 7.28 times the root of the corrected second
- *   one, whatever the gradients are. That is the inequality of Cauchy and Schwarz for
- *   the weights of the two means.
- * - So Adam moves a parameter by at most 7.28 times the learning rate, 7.28e100.
+ * - The corrected first moment is at most 7.2703 times the root of the corrected second
+ *   one. That is the inequality of Cauchy and Schwarz for the weights of the two means.
+ * - It needs the squares of the gradients. That of a gradient below about 1e-152 loses digits,
+ *   and below about 1e-161 nothing of it is left. The first moment of such gradients is at most
+ *   1e-152, and epsilon alone keeps its quotient at 1e-144 or below.
+ * - So Adam moves a parameter by at most 7.28 times the learning rate, which is 7.2703
+ *   rounded up, and that is 7.28e100.
  * - The weight decay only makes a parameter smaller, and 7.28e100 is far less than
  *   half of the last bit of DBL_MAX. So even that parameter stays finite.
  */
@@ -48,7 +52,7 @@ int adamw_internal_settings_are_valid(const struct adamw_settings *settings) {
 }
 
 /** {@inheritdoc} */
-int adamw_internal_step_is_allowed(const struct adamw_state *state, const double *parameters, const double *gradient) {
+int adamw_can_step(const struct adamw_state *state, const double *parameters, const double *gradient) {
   if (state == NULL || parameters == NULL || gradient == NULL) {
     return 0;
   }

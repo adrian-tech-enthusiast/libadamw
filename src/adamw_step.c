@@ -129,9 +129,11 @@ static void move_parameters(const struct adamw_state *state, double *parameters)
 
 /** {@inheritdoc} */
 int adamw_step(struct adamw_state *state, double *parameters, const double *gradient) {
-  if (!adamw_internal_step_is_allowed(state, parameters, gradient)) {
+  if (!adamw_can_step(state, parameters, gradient)) {
     return 1;
   }
+
+  // Line 4 of the algorithm.
   state->step_count = state->step_count + 1;
 
   // The moments take the whole gradient before the first parameter changes, because

@@ -24,6 +24,12 @@
 #define BLOCK_SIZE 3
 
 /**
+ * The number of parameters of a longer block. It is a prime number, so no block of numbers that
+ * the processor takes at once fits into it.
+ */
+#define LONG_BLOCK_SIZE 19
+
+/**
  * How many steps show what happens in a long run. The correction of the second moment
  * is 1 in all its digits after about 37,000.
  */
@@ -139,10 +145,12 @@ static struct adamw_state* create_stepped_state(void) {
  */
 static int check_refusal(const char *name, struct adamw_state *state, const struct adamw_state *untouched_state, const struct block *refused_block) {
   struct block block = *refused_block;
+  int can_step = adamw_can_step(state, block.parameters, block.gradient);
   int status = adamw_step(state, block.parameters, block.gradient);
   int is_same_block = unit_test_are_same_numbers(block.parameters, refused_block->parameters, BLOCK_SIZE);
   int is_same_state = are_same_states(state, untouched_state);
   int failures = unit_test_report(name, status == 1, "the step is refused");
+  failures += unit_test_report(name, can_step == 0, "adamw_can_step() says so before");
   failures += unit_test_report(name, is_same_block != 0 && is_same_state != 0, "neither the parameters nor the state changed");
   return failures;
 }
@@ -212,12 +220,14 @@ static int check_accepted_step(const char *name, const struct block *accepted_bl
     return unit_test_report(name, 0, "the test has its state");
   }
   struct block block = *accepted_block;
+  int can_step = adamw_can_step(state, block.parameters, block.gradient);
   int status = adamw_step(state, block.parameters, block.gradient);
   int is_finite_result = num_are_finite(block.parameters, BLOCK_SIZE);
   is_finite_result = is_finite_result != 0 && num_are_finite(state->first_moment, BLOCK_SIZE);
   is_finite_result = is_finite_result != 0 && num_are_finite(state->second_moment, BLOCK_SIZE);
   adamw_state_destroy(state);
-  return unit_test_report(name, status == 0 && is_finite_result != 0, "the step is taken, and every number is finite");
+  int failures = unit_test_report(name, status == 0 && is_finite_result != 0, "the step is taken, and every number is finite");
+  return failures + unit_test_report(name, can_step != 0, "adamw_can_step() says so before");
 }
 
 /**
@@ -309,6 +319,69 @@ static int check_parameters(void) {
 }
 
 /**
+ * Check that the question alone changes nothing: a state that was asked takes the same step as
+ * one that wasn't.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_question(void) {
+  const char *name = "adamw_can_step()";
+  struct adamw_state *state = create_stepped_state();
+  struct adamw_state *untouched_state = create_stepped_state();
+  int failures = 0;
+  if (state == NULL || untouched_state == NULL) {
+    failures = unit_test_report(name, 0, "the test has its states");
+  } else {
+    struct block block = usual_block;
+    int can_step = adamw_can_step(state, block.parameters, block.gradient);
+    int is_same_state = are_same_states(state, untouched_state);
+    failures = unit_test_report(name, can_step != 0, "it allows a step that is right");
+    failures += unit_test_report(name, is_same_state, "it doesn't change the state");
+    failures += unit_test_identical("adamw_can_step(): the parameters stay", block.parameters, usual_block.parameters, BLOCK_SIZE);
+    failures += unit_test_identical("adamw_can_step(): the gradient stays", block.gradient, usual_block.gradient, BLOCK_SIZE);
+  }
+  adamw_state_destroy(state);
+  adamw_state_destroy(untouched_state);
+  return failures;
+}
+
+/**
+ * Check a block whose length no vector of the processor divides: a wrong number at its last place
+ * is seen, in the parameters and in the gradient.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_long_block(void) {
+  struct adamw_state *state = adamw_state_create(LONG_BLOCK_SIZE, &usual_settings);
+  double parameters[LONG_BLOCK_SIZE];
+  double gradient[LONG_BLOCK_SIZE];
+  for (int i = 0; i < LONG_BLOCK_SIZE; i++) {
+    parameters[i] = 1.0;
+    gradient[i] = 0.5;
+  }
+  gradient[LONG_BLOCK_SIZE - 1] = INFINITY;
+  int status = adamw_step(state, parameters, gradient);
+  int failures = unit_test_report("a block of 19 parameters", status == 1, "it refuses an infinite last value of the gradient");
+  gradient[LONG_BLOCK_SIZE - 1] = 0.5;
+  parameters[LONG_BLOCK_SIZE - 1] = NAN;
+  status = adamw_step(state, parameters, gradient);
+  failures += unit_test_report("a block of 19 parameters", status == 1, "it refuses a last parameter that is not a number");
+  parameters[LONG_BLOCK_SIZE - 1] = 1.0;
+  status = adamw_step(state, parameters, gradient);
+  adamw_state_destroy(state);
+
+  // 1 less the decay of 0.001, and less a step of 0.1 * 0.5 / (0.5 + 1e-8).
+  double expected[LONG_BLOCK_SIZE];
+  for (int i = 0; i < LONG_BLOCK_SIZE; i++) {
+    expected[i] = 0.899000002;
+  }
+  failures += unit_test_report("a block of 19 parameters", status == 0, "it takes a step that is right");
+  return failures + unit_test_array("a block of 19 parameters after its first step", parameters, expected, LONG_BLOCK_SIZE, 1e-14);
+}
+
+/**
  * Check a long run at every limit at once: the largest learning rate, the largest
  * parameters, and the largest gradients, which push away from 0, to 0, and to and fro.
  *
@@ -329,13 +402,15 @@ static int check_long_run(void) {
     taken_count += (status == 0) ? 1 : 0;
     gradient[2] = -gradient[2];
   }
-  int is_finite_result = num_are_finite(state->first_moment, BLOCK_SIZE) && num_are_finite(state->second_moment, BLOCK_SIZE);
+  int is_finite_state = num_are_finite(state->first_moment, BLOCK_SIZE) && num_are_finite(state->second_moment, BLOCK_SIZE);
+  int are_finite_parameters = num_are_finite(parameters, BLOCK_SIZE);
   adamw_state_destroy(state);
-  return unit_test_report("adamw_step()", taken_count == LONG_RUN && is_finite_result != 0, "it takes every step of a long run at the limits");
+  int failures = unit_test_report("adamw_step()", taken_count == LONG_RUN && is_finite_state != 0, "it takes every step of a long run at the limits");
+  return failures + unit_test_report("adamw_step()", are_finite_parameters, "every parameter is finite behind this run");
 }
 
 /**
- * Check how far a step can move a parameter: 7.27 times the learning rate.
+ * Check how far a step can move a parameter: 7.2703 times the learning rate.
  *
  * The gradients are those that reach it. Each one is beta2 / beta1 times the one before
  * it, up to the largest one at the last step.
@@ -369,6 +444,8 @@ static int check_largest_move(void) {
 int run_step_limits_unit_tests(void) {
   int failures = check_gradients();
   failures += check_parameters();
+  failures += check_question();
+  failures += check_long_block();
   failures += check_long_run();
   failures += check_largest_move();
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;

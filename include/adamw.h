@@ -49,7 +49,8 @@
 
 /**
  * The largest learning rate that a state takes. With it, a step can't move a
- * parameter out of the range of a double.
+ * parameter out of the range of a double. It is a round number: the range alone
+ * would allow one up to about 1e291.
  */
 #define ADAMW_LARGEST_LEARNING_RATE 1e100
 
@@ -123,13 +124,15 @@ void adamw_state_destroy(struct adamw_state *state);
  * Formula: theta = theta * (1 - learning_rate * weight_decay)
  * Formula: theta = theta - learning_rate * m_hat / (sqrt(v_hat) + epsilon)
  *
- * The first four are the lines 7 to 10 of algorithm 2 of Loshchilov and Hutter, and
- * the last two are its line 12. The paper takes lambda * theta away there, so its
+ * The step counts itself first, which is line 4 of algorithm 2 of Loshchilov and
+ * Hutter. The first four formulas are its lines 7 to 10, and the last two are its
+ * line 12. The paper takes lambda * theta away there, so its
  * lambda is learning_rate * weight_decay here. Its schedule multiplier is always 1.
  *
  * A step happens as a whole, or not at all: a refused one changes neither the
  * parameters nor the state, and the next one may follow. A step that isn't refused
- * leaves every parameter finite.
+ * leaves every parameter finite. This holds while numbers are rounded to the nearest
+ * one, which is the default.
  *
  * The parameters and the gradient may be one array, or overlap: every parameter
  * changes by the gradient that was there before the call.
@@ -148,8 +151,28 @@ void adamw_state_destroy(struct adamw_state *state);
  *   gradient is outside its limits.
  *
  * @see https://arxiv.org/abs/1711.05101
- *   Loshchilov and Hutter, 2019, algorithm 2, lines 4 to 12.
+ *   Loshchilov and Hutter, 2019, algorithm 2, lines 4, 7 to 10 and 12.
  */
 int adamw_step(struct adamw_state *state, double *parameters, const double *gradient);
+
+/**
+ * Tell whether adamw_step() would take a step. It changes nothing.
+ *
+ * It is for a program whose model has several blocks: it asks for each of them before the
+ * first one steps, so that all of them move or none. adamw_step() asks the same question
+ * itself, so nobody has to ask it for a single block.
+ *
+ * @param const struct adamw_state *state
+ *   The state of the block, or NULL.
+ * @param const double *parameters
+ *   The parameters, as many as the state was created for, or NULL.
+ * @param const double *gradient
+ *   The gradient, one value for each parameter, or NULL.
+ *
+ * @return int
+ *   1 when nothing is missing, each parameter is finite, and each value of the gradient is
+ *   from -ADAMW_LARGEST_GRADIENT to ADAMW_LARGEST_GRADIENT; otherwise 0.
+ */
+int adamw_can_step(const struct adamw_state *state, const double *parameters, const double *gradient);
 
 #endif // ADAMW_H

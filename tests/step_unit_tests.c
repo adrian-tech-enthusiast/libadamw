@@ -219,6 +219,28 @@ static int check_no_gradient(const char *name, double weight_decay, const double
 }
 
 /**
+ * Check the order of the last line of the algorithm: the decay shrinks the parameter first, and
+ * the step of Adam is taken from the rest.
+ *
+ * The parameter is 2^53, the decay halves it, and the step is 0.5, because epsilon is lost beside
+ * the large gradient. From 2^52, a double can take 0.5 away. From 2^53 it can't: the step would
+ * get lost, and 2^52 would come out.
+ *
+ * @return int
+ *   The number of failed checks.
+ */
+static int check_order_of_decay(void) {
+  const struct adamw_settings settings = {.learning_rate = 0.5, .weight_decay = 1.0};
+  struct adamw_state *state = adamw_state_create(1, &settings);
+  double parameter = 0x1p53;
+  double gradient = 0x1p40;
+  int status = adamw_step(state, &parameter, &gradient);
+  adamw_state_destroy(state);
+  int failures = unit_test_report("adamw_step()", status == 0, "it takes the step from 2^53");
+  return failures + unit_test_value("the step is taken from the parameter that has decayed", parameter, 4503599627370495.5, 0.0);
+}
+
+/**
  * Check that a missing argument is refused.
  *
  * @return int
@@ -237,6 +259,12 @@ static int check_null(void) {
   failures += unit_test_report("adamw_step()", status == 1, "it refuses to work without parameters");
   status = adamw_step(state, parameters, NULL);
   failures += unit_test_report("adamw_step()", status == 1, "it refuses to work without a gradient");
+  int can_step = adamw_can_step(NULL, parameters, gradient);
+  failures += unit_test_report("adamw_can_step()", can_step == 0, "it says 0 without a state");
+  can_step = adamw_can_step(state, NULL, gradient);
+  failures += unit_test_report("adamw_can_step()", can_step == 0, "it says 0 without parameters");
+  can_step = adamw_can_step(state, parameters, NULL);
+  failures += unit_test_report("adamw_can_step()", can_step == 0, "it says 0 without a gradient");
   status = check_known_step("the first step after refused ones", state, parameters, &known_steps[0]);
   failures += unit_test_report("adamw_step()", status == 0, "the refused steps don't count: the next one is the first");
   adamw_state_destroy(state);
@@ -303,6 +331,7 @@ int run_step_unit_tests(void) {
   failures += check_against_reference();
   failures += check_no_gradient("only the weight decay moves a parameter without a gradient", 0.01, decayed);
   failures += check_no_gradient("nothing moves a parameter without a gradient and a decay", 0.0, unchanged);
+  failures += check_order_of_decay();
   failures += check_null();
   failures += check_one_parameter();
   failures += check_shared_memory("one array for the parameters and the gradient", 0, 0);

@@ -11,3 +11,5 @@ adamw_step() without parameters: refused
 adamw_step() without a gradient: refused
 adamw_step() with a gradient above its limit: refused
 adamw_step() with an infinite parameter: refused
+adamw_can_step() without a state: refused
+adamw_can_step() with a gradient above its limit: refused
