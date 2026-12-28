@@ -38,6 +38,7 @@ static const struct adamw_settings usual_settings = {.learning_rate = 0.1, .weig
  * One value of a parameter or of a gradient, and whether it is accepted.
  */
 struct value_case {
+
   /**
    * What the value is, for the line of the check.
    *
@@ -64,6 +65,7 @@ struct value_case {
  * A block of parameters with the gradient of its next step.
  */
 struct block {
+
   /**
    * The parameters.
    *

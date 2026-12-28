@@ -42,6 +42,7 @@ static const struct adamw_settings usual_settings = {.learning_rate = 0.1, .weig
  * One step of a block of two parameters, and what it leaves.
  */
 struct known_step {
+
   /**
    * The gradient.
    *
