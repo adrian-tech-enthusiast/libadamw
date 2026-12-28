@@ -90,9 +90,9 @@ To build the library yourself, clone the repository, run `.github/build.sh`, and
 It makes one step over two parameters:
 
 ```c
-#include <adamw.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <adamw.h>
 
 int main(void) {
   // A 2-value parameter block, a learning rate of 0.1 and a weight decay of
