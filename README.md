@@ -46,14 +46,14 @@ You need a C compiler, such as `gcc` or `clang`. This library comes first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.2.1](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.2.1) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.2.3](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.2.3) or later | gives the memory, and lets your program replace where it comes from |
 
 The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program that
 uses libadamw doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.5.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.5.0) or later | answers small questions about numbers |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.8.1](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.8.1) or later | answers small questions about numbers |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
 `.github/build.sh` fetches it.
@@ -62,12 +62,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libadamw/releases). These commands
-install version 3.1.0:
+install version 3.1.1:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v3.1.0
+   VERSION=v3.1.1
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libadamw/releases/download/$VERSION/libadamw.so -o /usr/local/lib/libadamw.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libadamw/$VERSION/include/adamw.h -o /usr/local/include/adamw.h
    ```
