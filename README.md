@@ -55,8 +55,8 @@ uses libadamw doesn't need it:
 |---|---|---|
 | [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.5.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.5.0) or later | answers small questions about numbers |
 
-The tests also need [libtest](https://github.com/adrian-tech-enthusiast/libtest), which the same
-script fetches.
+Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
+`.github/build.sh` fetches it.
 
 ## Installation
 
@@ -204,17 +204,9 @@ This is the way of `adamw_step()`:
 2. It counts the step, and both moments of each parameter take the gradient.
 3. It corrects the moments, and moves each parameter by them and by the weight decay.
 
-## From version 2 to version 3
+## Upgrading
 
-| Version 2 | Version 3 |
-|---|---|
-| `adamw_state_create(count, learning_rate, weight_decay)` | `adamw_state_create(count, &settings)`; the compiler reports each old call |
-| The fields of `struct adamw_state` were public | They aren't any more; the compiler reports each use |
-| A learning rate above `1e100`, or a product of 1 or more of the learning rate and the weight decay, gave a state | `adamw_state_create()` gives `NULL` |
-| A step with a gradient above `1e154` in size, or with a parameter that isn't finite, returned 0 | It returns 1 and changes nothing: look at the status |
-| With a gradient that starts before the parameters in the same memory, a step took parameters that it had just changed for gradients | It takes the gradient that was there before the call |
-
-A step that is in none of these rows gives the same bits as in version 2.
+[UPGRADING.md](UPGRADING.md) says what a program has to change for each new major version.
 
 ## Contributing
 
