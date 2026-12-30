@@ -62,12 +62,12 @@ Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest)
 
 The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libadamw/releases). These commands
-install version 3.1.1:
+install version 3.2.0:
 
 1. Download the library and its header:
 
    ```bash
-   VERSION=v3.1.1
+   VERSION=v3.2.0
    sudo curl -fL https://github.com/adrian-tech-enthusiast/libadamw/releases/download/$VERSION/libadamw.so -o /usr/local/lib/libadamw.so
    sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libadamw/$VERSION/include/adamw.h -o /usr/local/include/adamw.h
    ```
