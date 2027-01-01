@@ -56,17 +56,23 @@ static struct adamw* get_memory(size_t block_count, size_t value_count) {
 }
 
 /**
- * Tell whether an optimizer can step a list.
+ * Tell whether an optimizer can step a list, and count its values.
  *
  * @param const struct parameter_block *blocks
  *   The list.
  * @param size_t block_count
  *   How many blocks it has.
+ * @param size_t *value_count_out
+ *   Receives how many values all blocks have, when the optimizer can.
  *
  * @return bool
  *   true when it is complete and its blocks have gradients; otherwise false.
  */
-static bool can_list_step(const struct parameter_block *blocks, size_t block_count) {
+static bool can_list_step(const struct parameter_block *blocks, size_t block_count, size_t *value_count_out) {
+  if (parameter_count_values(blocks, block_count, value_count_out) != PARAMETER_OK) {
+    return false;
+  }
+
   // Either every block of a complete list has a gradient, or none has one.
   return parameter_check(blocks, block_count) == PARAMETER_OK && blocks[0].gradient != NULL;
 }
@@ -78,15 +84,15 @@ static bool can_list_step(const struct parameter_block *blocks, size_t block_cou
  *   The list.
  * @param size_t block_count
  *   How many blocks it has.
+ * @param size_t value_count
+ *   How many values all of them have.
  * @param const struct adamw_settings *settings
  *   The settings.
  *
  * @return struct adamw*
  *   The optimizer, which adamw_destroy() frees. NULL when there is no memory.
  */
-static struct adamw* make_optimizer(const struct parameter_block *blocks, size_t block_count, const struct adamw_settings *settings) {
-  size_t value_count = 0;
-  (void)parameter_count_values(blocks, block_count, &value_count); // The check of the list has counted them already.
+static struct adamw* make_optimizer(const struct parameter_block *blocks, size_t block_count, size_t value_count, const struct adamw_settings *settings) {
   struct adamw *adamw = get_memory(block_count, value_count);
   if (adamw == NULL) {
     return NULL;
@@ -109,10 +115,11 @@ enum adamw_status adamw_create(const struct parameter_block *blocks, size_t bloc
   if (status != ADAMW_OK) {
     return status;
   }
-  if (!can_list_step(blocks, block_count)) {
+  size_t value_count = 0;
+  if (!can_list_step(blocks, block_count, &value_count)) {
     return ADAMW_BAD_LIST;
   }
-  *adamw_out = make_optimizer(blocks, block_count, settings);
+  *adamw_out = make_optimizer(blocks, block_count, value_count, settings);
   return (*adamw_out == NULL) ? ADAMW_NO_MEMORY : ADAMW_OK;
 }
 
