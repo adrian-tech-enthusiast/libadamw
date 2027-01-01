@@ -18,20 +18,23 @@
  * @brief The unit tests of what happens when the memory is missing.
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <allocator_counter.h>
 #include <test.h>
 #include "../include/adamw.h"
 #include "allocation_unit_tests.h"
+#include "test_model.h"
 
 /**
- * How often a state asks for memory: for itself, and for each of its two moments.
+ * How often an optimizer asks for memory: for itself, for its list, and for each of its two
+ * moments.
  */
-#define STATE_REQUESTS 3
+#define REQUEST_COUNT 4
 
 /**
- * Create a state and take two steps, which need no memory.
+ * Create an optimizer and take two steps, which need no memory.
  *
  * @param void *context
  *   Nothing.
@@ -41,25 +44,26 @@
  */
 static enum allocator_job_result create_and_step(void *context) {
   (void)context;
-  const struct adamw_settings settings = {.learning_rate = 0.1, .weight_decay = 0.01};
-  struct adamw_state *state = adamw_state_create(2, &settings);
-  if (state == NULL) {
+  const struct adamw_settings settings = usual_settings();
+  struct test_model model;
+  fill_model(&model);
+  struct adamw *adamw = NULL;
+  enum adamw_status status = adamw_create(model.blocks, MODEL_BLOCKS, &settings, &adamw);
+  if (status == ADAMW_NO_MEMORY && adamw == NULL) {
     return ALLOCATOR_JOB_FAILED;
   }
-  double parameters[] = {1.0, -2.0};
-  const double gradient[] = {0.5, 2.0};
-  int status = adamw_step(state, parameters, gradient);
-  status += adamw_step(state, parameters, gradient);
-  adamw_state_destroy(state);
-  return (status == 0) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
+  enum adamw_status first_status = adamw_step(adamw, NULL);
+  enum adamw_status second_status = adamw_step(adamw, NULL);
+  adamw_destroy(&adamw);
+  bool are_steps_taken = (first_status == ADAMW_OK && second_status == ADAMW_OK);
+  return (status == ADAMW_OK && are_steps_taken) ? ALLOCATOR_JOB_DONE : ALLOCATOR_JOB_WRONG;
 }
 
 /** {@inheritdoc} */
 int run_allocation_unit_tests(void) {
   struct allocator_counter *counter = allocator_counter_of_program();
-  const struct allocator_counter_job counted_job = {.run = create_and_step, .request_count = STATE_REQUESTS};
-  char text[ALLOCATOR_COUNTER_TEXT_SIZE];
-  int is_right = allocator_counter_fail_both_ways(counter, &counted_job, text, sizeof(text));
-  int failures = unit_test_report("a state and two steps", is_right, text);
+  const struct allocator_counter_job counted_job = {.run = create_and_step, .request_count = REQUEST_COUNT};
+  struct allocator_counter_result result = allocator_counter_fail_both_ways(counter, &counted_job);
+  int failures = unit_test_report("an optimizer and two steps", result.is_right, result.text);
   return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
 }

@@ -14,28 +14,21 @@
 */
 
 /**
- * @file adamw_limits.h
- * @brief Which settings and which steps are allowed: within these limits, no number of a step can
- *   overflow.
- *
- * adamw_state_create() asks for the settings. For a step, adamw_step() asks adamw_can_step(),
- * which stands in adamw.h, because a program may ask it too.
+ * @file settings_unit_tests.h
+ * @brief The unit tests of the settings: adamw_default_settings(), adamw_check_settings() and
+ *   adamw_set_learning_rate().
  */
 
-#ifndef ADAMW_LIMITS_H
-#define ADAMW_LIMITS_H
-
-#include "../include/adamw.h"
+#ifndef SETTINGS_UNIT_TESTS_H
+#define SETTINGS_UNIT_TESTS_H
 
 /**
- * Tell whether both settings are within their limits, each alone and together.
- *
- * @param const struct adamw_settings *settings
- *   The settings.
+ * Run the unit tests of the settings: adamw_default_settings(), adamw_check_settings() and
+ *   adamw_set_learning_rate().
  *
  * @return int
- *   1 when they are, otherwise 0; a NaN never is.
+ *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
  */
-int adamw_internal_settings_are_valid(const struct adamw_settings *settings);
+int run_settings_unit_tests(void);
 
-#endif // ADAMW_LIMITS_H
+#endif // SETTINGS_UNIT_TESTS_H

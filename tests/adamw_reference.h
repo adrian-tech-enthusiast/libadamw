@@ -21,6 +21,7 @@
 #ifndef ADAMW_REFERENCE_H
 #define ADAMW_REFERENCE_H
 
+#include <stddef.h>
 #include "../include/adamw.h"
 
 /**
@@ -43,9 +44,9 @@ struct adamw_reference {
   /**
    * The number of steps so far, t.
    *
-   * @var int step_count.
+   * @var size_t step_count.
    */
-  int step_count;
+  size_t step_count;
 
   /**
    * The first moments, m.

@@ -7,8 +7,11 @@
 A C library with one step of the AdamW optimizer, as in
 [Loshchilov and Hutter (2019)](https://arxiv.org/abs/1711.05101). AdamW keeps Adam's moving averages
 of the gradient and of its square, with bias correction, and shrinks the weights apart from the
-gradient. A step updates a flat array of parameters in place, and two runs of the same program give
-the same bits.
+gradient. One optimizer moves all parameters of a model in place, and two runs of the same program
+give the same bits.
+
+This library takes the step. For the whole training, with its epochs, its batches and its end, there
+is [libtraining](https://github.com/adrian-tech-enthusiast/libtraining), which uses this one.
 
 ## Features
 
@@ -18,17 +21,25 @@ the same bits.
 - **Repeatable:** a step draws nothing at random, so two runs of the same build give the same bits.
   Another compiler or another option can change the last ones, such as `-mfma`, which joins a
   product and a sum. So can another C library, whose `pow()` a step calls.
-- **A step as a whole, or not at all:** a step that could give an infinite number is refused, and a
-  refused step changes neither the parameters nor the state. `adamw_can_step()` asks before, so that
-  the blocks of a larger model can step together or not at all.
-- **Flat arrays:** `adamw_step()` takes an array of parameters and an array of gradients of the same
-  length.
+- **A step as a whole, or not at all:** a step that could give an infinite number is refused. It
+  changes no parameter of any block and nothing of the optimizer then, and it says which value it
+  was.
+- **The model fills its list once:** the optimizer gets the parameters and their gradients when it
+  is made, as the list of
+  [libparameter](https://github.com/adrian-tech-enthusiast/libparameter). A step has no array that a
+  program could mix up.
+- **The settings of the paper to begin with:** `adamw_default_settings()` gives them, and a program
+  changes what it wants to by its name.
+- **A training can stop and go on:** a snapshot has everything that the optimizer knows, and the
+  next steps are the same, bit for bit.
+- **Several threads** can each use an optimizer of their own at the same time, when their lists
+  share no parameters. One optimizer is for one thread at a time.
 
 ## Standards and papers
 
 | Source | What the library takes from it | Where |
 |---|---|---|
-| Ilya Loshchilov and Frank Hutter, [Decoupled Weight Decay Regularization](https://arxiv.org/abs/1711.05101) (ICLR, 2019), algorithm 2 | the step, with the weight decay apart from the gradient, and the three constants | `adamw_step()` |
+| Ilya Loshchilov and Frank Hutter, [Decoupled Weight Decay Regularization](https://arxiv.org/abs/1711.05101) (ICLR, 2019), algorithm 2 | the step, with the weight decay apart from the gradient, and four of the five settings to begin with | `adamw_step()`, `adamw_default_settings()` |
 | Diederik P. Kingma and Jimmy Ba, [Adam: A Method for Stochastic Optimization](https://arxiv.org/abs/1412.6980) (ICLR, 2015), algorithm 1 | the two averages, and their bias correction | `adamw_step()` |
 
 What is different:
@@ -37,23 +48,25 @@ What is different:
   `learning_rate * weight_decay` of each parameter away. Line 12 of algorithm 2 takes the paper's
   lambda of it away, whatever the learning rate is. So lambda is `learning_rate * weight_decay`
   here.
-- **No schedule:** the paper multiplies the whole step by a schedule multiplier. Here it
-  is always 1.
+- **No schedule:** the paper multiplies the whole step by a schedule multiplier. Here, a program
+  calls `adamw_set_learning_rate()` between two steps.
+- **A weight decay to begin with:** the paper names none. It is 0.01 here, as in PyTorch.
 
 ## Requirements
 
-You need a C compiler, such as `gcc` or `clang`. This library comes first:
+You need a C compiler, such as `gcc` or `clang`. These libraries come first:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | [3.3.0](https://github.com/adrian-tech-enthusiast/liballocator/releases/tag/v3.3.0) or later | gives the memory, and lets your program replace where it comes from |
+| [liballocator](https://github.com/adrian-tech-enthusiast/liballocator#installation) | 4.0.0 or later | gives the memory, lets your program replace where it comes from, and tells whether two arrays share memory |
+| [libparameter](https://github.com/adrian-tech-enthusiast/libparameter#installation) | 1.0.0 or later | has the type of the list of parameters, and checks the list |
 
 The build also needs this one, which is only a header. `.github/build.sh` fetches it. A program that
 uses libadamw doesn't need it:
 
 | Library | Version | What it does here |
 |---|---|---|
-| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | [1.9.0](https://github.com/adrian-tech-enthusiast/libnum/releases/tag/v1.9.0) or later | answers small questions about numbers |
+| [libnum](https://github.com/adrian-tech-enthusiast/libnum#installation) | 2.0.0 or later | copies numbers, and answers small questions about them |
 
 Only the tests need [libtest](https://github.com/adrian-tech-enthusiast/libtest), and
 `.github/build.sh` fetches it.
@@ -64,12 +77,15 @@ The newest version is on the
 [releases page](https://github.com/adrian-tech-enthusiast/libadamw/releases). These commands
 install version 3.2.0:
 
-1. Download the library and its header:
+1. Download the library and its two headers:
 
    ```bash
    VERSION=v3.2.0
-   sudo curl -fL https://github.com/adrian-tech-enthusiast/libadamw/releases/download/$VERSION/libadamw.so -o /usr/local/lib/libadamw.so
-   sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libadamw/$VERSION/include/adamw.h -o /usr/local/include/adamw.h
+   sudo curl -fL https://github.com/adrian-tech-enthusiast/libadamw/releases/download/$VERSION/libadamw.so.3 -o /usr/local/lib/libadamw.so.3
+   sudo ln -sf libadamw.so.3 /usr/local/lib/libadamw.so
+   for header in adamw adamw_status_codes; do
+     sudo curl -fL https://raw.githubusercontent.com/adrian-tech-enthusiast/libadamw/$VERSION/include/$header.h -o /usr/local/include/$header.h
+   done
    ```
 
 2. Tell the system where it is. The second command prints the path when it is found:
@@ -79,51 +95,62 @@ install version 3.2.0:
    ldconfig -p | grep libadamw.so
    ```
 
-To put the library into your program instead, download `libadamw.a` from the same release, and
-`liballocator.a` from the one of liballocator, and link them in this order:
+To put the library into your program instead, download `libadamw.a` from the same release, and those
+of the two libraries that it needs, and link them in this order:
 
 ```bash
-gcc -o my_program my_program.c libadamw.a liballocator.a -lm
+gcc -o my_program my_program.c libadamw.a libparameter.a liballocator.a -lm
 ```
 
 To build the library yourself, clone the repository, run `.github/build.sh`, and then
-`sudo .github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`.
+`sudo .github/build.sh install`, which writes to `/usr/local`, or to the folder in `PREFIX`. With a
+folder of your own, the compiler, the linker and the program that starts have to know it:
+
+```bash
+gcc -o my_program my_program.c -I"$PREFIX/include" -L"$PREFIX/lib" -Wl,-rpath,"$PREFIX/lib" -ladamw -lparameter -lallocator -lm
+```
 
 ## Usage
 
 ### Example
 
-It makes one step over two parameters:
+It makes one step over a model with two weights and a bias. The weight decay is for the weights
+only:
 
 ```c
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <adamw.h>
 
 int main(void) {
-  // A 2-value parameter block, a learning rate of 0.1 and a weight decay of
-  // 0.01. The state holds the two moments, zero to start.
-  const struct adamw_settings settings = {.learning_rate = 0.1, .weight_decay = 0.01};
-  struct adamw_state *state = adamw_state_create(2, &settings);
-  if (state == NULL) {
-    fprintf(stderr, "Failed to create the AdamW state.\n");
+  double weights[] = {1.0, -2.0};
+  double bias[] = {0.25};
+
+  // A backward pass writes these before each step.
+  double d_weights[] = {0.5, 2.0};
+  double d_bias[] = {-1.0};
+
+  // The list of the model. A library with a model has a function that fills it.
+  const struct parameter_block blocks[] = {
+    {.name = "weights", .values = weights, .gradient = d_weights, .count = 2, .takes_decay = true},
+    {.name = "bias", .values = bias, .gradient = d_bias, .count = 1, .takes_decay = false},
+  };
+  struct adamw_settings settings = adamw_default_settings();
+  settings.learning_rate = 0.1;
+  struct adamw *adamw = NULL;
+  enum adamw_status status = adamw_create(blocks, 2, &settings, &adamw);
+  if (status == ADAMW_OK) {
+    status = adamw_step(adamw, NULL);
+  }
+  adamw_destroy(&adamw);
+  if (status != ADAMW_OK) {
+    const char *reason = adamw_status_text(status);
+    fprintf(stderr, "Error: %s\n", reason);
     return EXIT_FAILURE;
   }
-
-  // The parameters and the gradient of one step.
-  double parameters[] = {1.0, -2.0};
-  const double gradient[] = {0.5, 2.0};
-
-  // One AdamW step: the moments, the bias correction, the decoupled weight
-  // decay and the Adam step, all applied to parameters in place.
-  if (adamw_step(state, parameters, gradient) != 0) {
-    fprintf(stderr, "The AdamW step failed.\n");
-    adamw_state_destroy(state);
-    return EXIT_FAILURE;
-  }
-  printf("after one step: %.6f %.6f\n", parameters[0], parameters[1]);
-
-  adamw_state_destroy(state);
+  printf("the weights after one step: %.6f %.6f\n", weights[0], weights[1]);
+  printf("the bias after one step: %.6f\n", bias[0]);
   return EXIT_SUCCESS;
 }
 ```
@@ -131,15 +158,16 @@ int main(void) {
 It prints:
 
 ```text
-after one step: 0.899000 -2.098000
+the weights after one step: 0.899000 -2.098000
+the bias after one step: 0.350000
 ```
 
 ### Compiling
 
-Save an example as `my_program.c`, and link it with both libraries:
+Save an example as `my_program.c`, and link it with the libraries:
 
 ```bash
-gcc -o my_program my_program.c -ladamw -lallocator -lm
+gcc -o my_program my_program.c -ladamw -lparameter -lallocator -lm
 ```
 
 ## API
@@ -148,33 +176,47 @@ Each function is described in [`include/adamw.h`](include/adamw.h).
 
 | Function | What it does |
 |---|---|
-| `struct adamw_state* adamw_state_create(int parameter_count, const struct adamw_settings *settings)` | Creates the state of a block of `parameter_count` parameters, before its first step. Gives `NULL` for a count below 1, without settings, for settings outside their limits, and when the memory is missing. |
-| `void adamw_state_destroy(struct adamw_state *state)` | Frees a state; `NULL` does nothing. |
-| `int adamw_step(struct adamw_state *state, double *parameters, const double *gradient)` | Takes one step over `parameters` in place, and returns 0. Returns 1 and changes nothing for a `NULL` pointer, and for a parameter or a gradient outside its limits. |
-| `int adamw_can_step(const struct adamw_state *state, const double *parameters, const double *gradient)` | Tells whether `adamw_step()` would take this step: 1 when it would, otherwise 0. It changes nothing. |
+| `struct adamw_settings adamw_default_settings(void)` | gives the settings to begin with |
+| `enum adamw_status adamw_check_settings(const struct adamw_settings *settings)` | tells whether an optimizer takes some settings, and if not, why |
+| `enum adamw_status adamw_create(const struct parameter_block *blocks, size_t block_count, const struct adamw_settings *settings, struct adamw **adamw_out)` | makes an optimizer for the parameters of a model, before their first step. It keeps a copy of the list and of the settings |
+| `void adamw_destroy(struct adamw **adamw)` | frees an optimizer, and sets your pointer to `NULL` |
+| `enum adamw_status adamw_step(struct adamw *adamw, struct adamw_error *error_out)` | takes one step: changes every parameter by its gradient. `error_out` receives which value was refused, or is `NULL` |
+| `enum adamw_status adamw_set_learning_rate(struct adamw *adamw, double learning_rate)` | changes the learning rate, from the next step on |
+| `enum adamw_status adamw_reset(struct adamw *adamw)` | begins again: the moments and the number of steps are 0 |
+| `enum adamw_status adamw_take_snapshot(const struct adamw *adamw, struct adamw_snapshot *snapshot)` | copies the settings, the number of steps and both moments into arrays of yours |
+| `enum adamw_status adamw_restore_snapshot(struct adamw *adamw, const struct adamw_snapshot *snapshot)` | puts a snapshot back |
 
-A block has two settings, in `struct adamw_settings`: `double learning_rate` and
-`double weight_decay`. The state keeps a copy of them.
+The settings, which `struct adamw_settings` has, and what a step reads:
 
-| What | Limits |
-|---|---|
-| the learning rate | above 0, and at most `ADAMW_LARGEST_LEARNING_RATE`, `1e100` |
-| the weight decay | at least 0, and its product with the learning rate is below 1 |
-| each value of the gradient | from `-ADAMW_LARGEST_GRADIENT` to `ADAMW_LARGEST_GRADIENT`, `1e154` |
-| each parameter | finite |
+| What | At the start | Limits |
+|---|---|---|
+| `learning_rate` | `0.001` | from 0 to `ADAMW_LARGEST_LEARNING_RATE`, `1e100` |
+| `weight_decay` | `0.01` | at least 0, and its product with the learning rate is below 1 |
+| `beta1` | `0.9` | at least 0, and below 1 |
+| `beta2` | `0.999` | at least 0, and below 1 |
+| `epsilon` | `1e-8` | finite, and at least `ADAMW_SMALLEST_EPSILON`, `1e-20` |
+| each value of the gradient | | from `-ADAMW_LARGEST_GRADIENT` to `ADAMW_LARGEST_GRADIENT`, `1e154` |
+| each parameter | | finite |
 
 Within these limits no number of a step can overflow, so every parameter stays finite. This holds
 while numbers are rounded to the nearest one, which is the default.
 
-A model often has several blocks, each with a state of its own. When one of them refuses its step
-after another one has moved, the model is half old and half new. So ask `adamw_can_step()` for each
-block first, and step only when every answer is 1.
+[`include/adamw_status_codes.h`](include/adamw_status_codes.h) has every status, and
+`adamw_status_text()`, which gives the sentence for one:
 
-The named constants: `ADAMW_BETA1` is `0.9`, `ADAMW_BETA2` is `0.999` and `ADAMW_EPSILON` is `1e-8`,
-as in line 1 of algorithm 2.
+| Status | When |
+|---|---|
+| `ADAMW_OK` | it is done |
+| `ADAMW_BAD_ARGUMENT` | a pointer is `NULL`, or the two arrays of a snapshot share memory |
+| `ADAMW_NO_MEMORY` | there is no memory for the moments |
+| `ADAMW_BAD_LEARNING_RATE`, `ADAMW_BAD_WEIGHT_DECAY`, `ADAMW_BAD_BETA`, `ADAMW_BAD_EPSILON` | a setting is outside its limits |
+| `ADAMW_BAD_LIST` | the list isn't complete, a block has no gradient, or a gradient shares memory with parameters or with another gradient |
+| `ADAMW_NOT_FINITE` | a parameter, a value of the gradient or a moment of a snapshot is NaN or infinite |
+| `ADAMW_TOO_LARGE` | a value of the gradient is above its limit |
+| `ADAMW_WRONG_FORM` | a snapshot has another number of values, or numbers that no steps can have left behind |
 
-The parameters are the caller's, and the state holds everything else that a block needs from one
-step to the next. The parameters and the gradient may be one array.
+The parameters and their gradients belong to the model, and have to stay where they are as long as
+the optimizer is used. The optimizer holds everything else that it needs from one step to the next.
 
 One step, per parameter value `theta` with the gradient `g`, at the step `t` (counted from one):
 
@@ -189,18 +231,23 @@ theta = theta - learning_rate * m_hat / (sqrt(v_hat) + epsilon)
 
 ## How it is built
 
-The library has three parts, one file each in `src/`. Each file calls only those above it in this
-table:
+The library has five parts, one file each in `src/`:
 
 | File | Its part |
 |---|---|
-| `adamw_limits.c` | which settings and which steps are allowed, and why no number can overflow within these limits |
-| `adamw_state.c` | what a block keeps from one step to the next: its settings, the number of its steps, and two moments for each parameter |
-| `adamw_step.c` | the step, in the order of the paper's lines |
+| `status_codes.c` | the sentence for each status |
+| `settings.c` | which settings are allowed, and why no number can overflow within these limits |
+| `adamw.c` | the life of an optimizer: its start, its end, and a new beginning |
+| `step.c` | the step, in the order of the paper's lines |
+| `snapshot.c` | a training that is stopped, and goes on later |
+
+`state.h` has what an optimizer keeps from one step to the next: its list, its settings, the number
+of its steps, and two moments for each parameter.
 
 This is the way of `adamw_step()`:
 
-1. It asks `adamw_limits.c` whether the step is allowed. When it isn't, nothing has changed yet.
+1. It looks at each parameter and at each value of the gradient, in all blocks. When one is refused,
+   nothing has changed yet.
 2. It counts the step, and both moments of each parameter take the gradient.
 3. It corrects the moments, and moves each parameter by them and by the weight decay.
 
