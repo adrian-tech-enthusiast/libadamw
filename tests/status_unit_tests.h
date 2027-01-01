@@ -14,19 +14,21 @@
 */
 
 /**
- * @file state_unit_tests.h
- * @brief The unit tests of adamw_state_create() and adamw_state_destroy().
+ * @file status_unit_tests.h
+ * @brief The unit tests of adamw_status_text().
  */
 
-#ifndef STATE_UNIT_TESTS_H
-#define STATE_UNIT_TESTS_H
+#ifndef STATUS_UNIT_TESTS_H
+#define STATUS_UNIT_TESTS_H
+
+#include <stddef.h>
 
 /**
- * Run the unit tests of adamw_state_create() and adamw_state_destroy().
+ * Run the unit tests of adamw_status_text().
  *
- * @return int
- *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_state_unit_tests(void);
+size_t run_status_unit_tests(void);
 
-#endif // STATE_UNIT_TESTS_H
+#endif // STATUS_UNIT_TESTS_H

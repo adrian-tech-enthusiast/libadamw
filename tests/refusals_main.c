@@ -20,134 +20,113 @@
  */
 
 #include <math.h>
-#include <stddef.h>
+#include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <allocator.h>
 #include <allocator_counter.h>
+#include <allocator_counter_failures.h>
 #include "../include/adamw.h"
 
 /**
- * Settings that are accepted.
+ * How many blocks the model has.
  */
-static const struct adamw_settings accepted_settings = {.learning_rate = 0.1, .weight_decay = 0.01};
+#define BLOCKS 1
 
 /**
- * Settings that are refused, and what is wrong with them.
- */
-struct refused_settings {
-
-  /**
-   * What the call is.
-   *
-   * @var const char *name.
-   */
-  const char *name;
-
-  /**
-   * The settings.
-   *
-   * @var struct adamw_settings settings.
-   */
-  struct adamw_settings settings;
-};
-
-/**
- * Print whether the library refused a call.
+ * Print what the library says about a call.
  *
- * The line goes to the standard error, where the messages of a library go too. On
- * the standard output it could be written over one of them, because each stream
- * has its own place in the file.
+ * The line goes to the standard error, where the messages of a library go too. On the standard
+ * output it could be written over one of them, because each stream has its own place in the file.
  *
  * @param const char *name
  *   What the call is.
- * @param int is_refused
- *   1 when it was refused, otherwise 0.
+ * @param enum adamw_status status
+ *   What it says.
  */
-static void print_refusal(const char *name, int is_refused) {
-  fprintf(stderr, "%s: %s\n", name, (is_refused != 0) ? "refused" : "accepted");
+static void print_status(const char *name, enum adamw_status status) {
+  const char *sentence = adamw_status_text(status);
+  fprintf(stderr, "%s: %s\n", name, sentence);
 }
 
 /**
- * Print whether the library refused to create a state, and free one that it created.
+ * Ask for an optimizer with each setting and with each list that is refused.
  *
- * @param const char *name
- *   What the call is.
- * @param struct adamw_state *state
- *   What the call gave.
+ * @param const struct parameter_block *blocks
+ *   The list of the model, BLOCKS blocks.
  */
-static void print_creation(const char *name, struct adamw_state *state) {
-  print_refusal(name, state == NULL);
-  adamw_state_destroy(state);
+static void refuse_settings_and_lists(const struct parameter_block *blocks) {
+  struct adamw_settings settings = adamw_default_settings();
+  struct adamw *adamw = NULL;
+  enum adamw_status status = adamw_create(NULL, BLOCKS, &settings, &adamw);
+  print_status("adamw_create() without a list", status);
+  status = adamw_create(blocks, 0, &settings, &adamw);
+  print_status("adamw_create() with a list without blocks", status);
+  settings.epsilon = 0.0;
+  status = adamw_create(blocks, BLOCKS, &settings, &adamw);
+  print_status("adamw_create() with an epsilon of 0", status);
+  settings.beta1 = 1.0;
+  status = adamw_create(blocks, BLOCKS, &settings, &adamw);
+  print_status("adamw_create() with a beta1 of 1", status);
+  settings.weight_decay = 2000.0;
+  status = adamw_create(blocks, BLOCKS, &settings, &adamw);
+  print_status("adamw_create() with a weight decay that takes everything", status);
+  settings.learning_rate = -1.0;
+  status = adamw_create(blocks, BLOCKS, &settings, &adamw);
+  print_status("adamw_create() with a negative learning rate", status);
 }
 
 /**
- * Ask for a state with each argument that is refused.
- */
-static void refuse_arguments(void) {
-  static const struct refused_settings cases[] = {
-    {"adamw_state_create() with a learning rate of 0", {.learning_rate = 0.0, .weight_decay = 0.01}},
-    {"adamw_state_create() with a learning rate above its limit", {.learning_rate = 1e101, .weight_decay = 0.0}},
-    {"adamw_state_create() with a negative weight decay", {.learning_rate = 0.1, .weight_decay = -0.01}},
-    {"adamw_state_create() with a weight decay that takes everything", {.learning_rate = 0.5, .weight_decay = 2.0}},
-  };
-  struct adamw_state *state = adamw_state_create(0, &accepted_settings);
-  print_creation("adamw_state_create() for no values", state);
-  state = adamw_state_create(2, NULL);
-  print_creation("adamw_state_create() without settings", state);
-  for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
-    state = adamw_state_create(2, &cases[i].settings);
-    print_creation(cases[i].name, state);
-  }
-}
-
-/**
- * Ask for a state without any memory, and then without the last block only.
+ * Ask for an optimizer without any memory, and then without the last block only.
  *
+ * @param const struct parameter_block *blocks
+ *   The list of the model, BLOCKS blocks.
  * @param struct allocator_counter *counter
  *   The counter behind the allocator.
  */
-static void refuse_without_memory(struct allocator_counter *counter) {
+static void refuse_without_memory(const struct parameter_block *blocks, struct allocator_counter *counter) {
+  const struct adamw_settings settings = adamw_default_settings();
+  struct adamw *adamw = NULL;
   allocator_counter_fail_from(counter, 1);
-  struct adamw_state *state = adamw_state_create(2, &accepted_settings);
+  enum adamw_status status = adamw_create(blocks, BLOCKS, &settings, &adamw);
   allocator_counter_fail_none(counter);
-  print_creation("adamw_state_create() without any memory", state);
-  allocator_counter_fail_once(counter, 3);
-  state = adamw_state_create(2, &accepted_settings);
+  print_status("adamw_create() without any memory", status);
+  allocator_counter_fail_once(counter, 4);
+  status = adamw_create(blocks, BLOCKS, &settings, &adamw);
   allocator_counter_fail_none(counter);
-  print_creation("adamw_state_create() without memory for the last block", state);
+  print_status("adamw_create() without memory for the last block", status);
 }
 
 /**
- * Call adamw_step() with each argument that is refused, and ask adamw_can_step() about two of them.
+ * Take the steps and the snapshots that are refused.
+ *
+ * @param const struct parameter_block *blocks
+ *   The list of the model. Its block has two parameters.
  *
  * @return int
- *   EXIT_SUCCESS, or EXIT_FAILURE when there is no state to call them with.
+ *   EXIT_SUCCESS, or EXIT_FAILURE when there is no optimizer to call them with.
  */
-static int refuse_steps(void) {
-  struct adamw_state *state = adamw_state_create(2, &accepted_settings);
-  if (state == NULL) {
+static int refuse_steps_and_snapshots(const struct parameter_block *blocks) {
+  const struct adamw_settings settings = adamw_default_settings();
+  struct adamw *adamw = NULL;
+  enum adamw_status status = adamw_create(blocks, BLOCKS, &settings, &adamw);
+  if (status != ADAMW_OK) {
     return EXIT_FAILURE;
   }
-  double parameters[] = {1.0, -2.0};
-  const double gradient[] = {0.5, 2.0};
-  int status = adamw_step(NULL, parameters, gradient);
-  print_refusal("adamw_step() without a state", status);
-  status = adamw_step(state, NULL, gradient);
-  print_refusal("adamw_step() without parameters", status);
-  status = adamw_step(state, parameters, NULL);
-  print_refusal("adamw_step() without a gradient", status);
-  const double large_gradient[] = {0.5, 1e155};
-  status = adamw_step(state, parameters, large_gradient);
-  print_refusal("adamw_step() with a gradient above its limit", status);
-  double infinite_parameters[] = {INFINITY, -2.0};
-  status = adamw_step(state, infinite_parameters, gradient);
-  print_refusal("adamw_step() with an infinite parameter", status);
-  int can_step = adamw_can_step(NULL, parameters, gradient);
-  print_refusal("adamw_can_step() without a state", can_step == 0);
-  can_step = adamw_can_step(state, parameters, large_gradient);
-  print_refusal("adamw_can_step() with a gradient above its limit", can_step == 0);
-  adamw_state_destroy(state);
+  status = adamw_step(NULL, NULL);
+  print_status("adamw_step() without an optimizer", status);
+  blocks[0].gradient[1] = 1e155;
+  status = adamw_step(adamw, NULL);
+  print_status("adamw_step() with a gradient above its limit", status);
+  blocks[0].gradient[1] = 2.0;
+  blocks[0].values[0] = INFINITY;
+  status = adamw_step(adamw, NULL);
+  print_status("adamw_step() with an infinite parameter", status);
+  double moment = 0.0;
+  struct adamw_snapshot snapshot = {.first_moments = &moment, .second_moments = &moment, .value_count = 1};
+  status = adamw_take_snapshot(adamw, &snapshot);
+  print_status("adamw_take_snapshot() with too few values", status);
+  adamw_destroy(&adamw);
   return EXIT_SUCCESS;
 }
 
@@ -164,14 +143,17 @@ static int refuse_steps(void) {
 int main(void) {
   static struct allocator_counter counter;
   const FILE *errors = freopen("/dev/stdout", "a", stderr);
-  if (errors == NULL || allocator_counter_start(&counter, NULL) != 0) {
+  if (errors == NULL || allocator_counter_start(&counter, NULL) != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
   const struct allocator counting_allocator = allocator_counter_functions(&counter);
-  if (allocator_set(&counting_allocator) != 0) {
+  if (allocator_set(&counting_allocator) != ALLOCATOR_OK) {
     return EXIT_FAILURE;
   }
-  refuse_arguments();
-  refuse_without_memory(&counter);
-  return refuse_steps();
+  double values[] = {1.0, -2.0};
+  double gradient[] = {0.5, 2.0};
+  const struct parameter_block blocks[BLOCKS] = {{.name = "weights", .values = values, .gradient = gradient, .count = 2, .takes_decay = true}};
+  refuse_settings_and_lists(blocks);
+  refuse_without_memory(blocks, &counter);
+  return refuse_steps_and_snapshots(blocks);
 }

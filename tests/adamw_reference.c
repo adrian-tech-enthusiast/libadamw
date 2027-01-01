@@ -19,22 +19,25 @@
  */
 
 #include <math.h>
+#include <stddef.h>
 #include "adamw_reference.h"
 
 /** {@inheritdoc} */
 void adamw_reference_step(struct adamw_reference *reference, double *parameters, const double *gradient) {
   reference->step_count = reference->step_count + 1;
-  double t = reference->step_count;
+  double t = (double)reference->step_count;
   double alpha = reference->settings.learning_rate;
   double lambda = alpha * reference->settings.weight_decay;
-  for (int i = 0; i < REFERENCE_SIZE; i++) {
+  double beta1 = reference->settings.beta1;
+  double beta2 = reference->settings.beta2;
+  for (size_t i = 0; i < REFERENCE_SIZE; i++) {
     double g = gradient[i];
-    double m = ADAMW_BETA1 * reference->first_moment[i] + (1.0 - ADAMW_BETA1) * g;
-    double v = ADAMW_BETA2 * reference->second_moment[i] + (1.0 - ADAMW_BETA2) * g * g;
-    double m_hat = m / (1.0 - pow(ADAMW_BETA1, t));
-    double v_hat = v / (1.0 - pow(ADAMW_BETA2, t));
+    double m = beta1 * reference->first_moment[i] + (1.0 - beta1) * g;
+    double v = beta2 * reference->second_moment[i] + (1.0 - beta2) * g * g;
+    double m_hat = m / (1.0 - pow(beta1, t));
+    double v_hat = v / (1.0 - pow(beta2, t));
     double theta = parameters[i];
-    parameters[i] = theta - (alpha * m_hat / (sqrt(v_hat) + ADAMW_EPSILON) + lambda * theta);
+    parameters[i] = theta - (alpha * m_hat / (sqrt(v_hat) + reference->settings.epsilon) + lambda * theta);
     reference->first_moment[i] = m;
     reference->second_moment[i] = v;
   }
