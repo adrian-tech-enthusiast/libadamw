@@ -22,10 +22,31 @@
 #include <stddef.h>
 #include <string.h>
 #include <allocator.h>
+#include <allocator_arrays.h>
 #include <num.h>
 #include <parameter.h>
 #include "../include/adamw.h"
 #include "state.h"
+
+/**
+ * How many arrays of numbers an optimizer has.
+ */
+#define ARRAY_COUNT 2
+
+/**
+ * List the arrays of numbers of an optimizer with their sizes. They are made and freed with this
+ * list, so another array needs one line here. The copy of the program's list holds no numbers, and
+ * stands beside it.
+ *
+ * @param struct adamw *adamw
+ *   The optimizer, whose number of values is set.
+ * @param struct allocator_array arrays_out[static ARRAY_COUNT]
+ *   Receives the list.
+ */
+static void list_arrays(struct adamw *adamw, struct allocator_array arrays_out[static ARRAY_COUNT]) {
+  arrays_out[0] = (struct allocator_array){.doubles = &adamw->first_moments, .count = adamw->value_count};
+  arrays_out[1] = (struct allocator_array){.doubles = &adamw->second_moments, .count = adamw->value_count};
+}
 
 /**
  * Get the memory of an optimizer.
@@ -43,15 +64,15 @@ static struct adamw* get_memory(size_t block_count, size_t value_count) {
   if (adamw == NULL) {
     return NULL;
   }
-  adamw->blocks = allocator_allocate(block_count, sizeof(*adamw->blocks));
-  adamw->first_moments = allocator_allocate_zeroed(value_count, sizeof(double));
-  adamw->second_moments = allocator_allocate_zeroed(value_count, sizeof(double));
-  if (adamw->blocks == NULL || adamw->first_moments == NULL || adamw->second_moments == NULL) {
-    adamw_destroy(&adamw);
-    return NULL;
-  }
   adamw->block_count = block_count;
   adamw->value_count = value_count;
+  adamw->blocks = allocator_allocate(block_count, sizeof(*adamw->blocks));
+  struct allocator_array arrays[ARRAY_COUNT];
+  list_arrays(adamw, arrays);
+  enum allocator_status status = allocator_create_arrays(arrays, ARRAY_COUNT);
+  if (adamw->blocks == NULL || status != ALLOCATOR_OK) {
+    adamw_destroy(&adamw);
+  }
   return adamw;
 }
 
@@ -128,9 +149,10 @@ void adamw_destroy(struct adamw **adamw) {
   if (adamw == NULL || *adamw == NULL) {
     return;
   }
+  struct allocator_array arrays[ARRAY_COUNT];
+  list_arrays(*adamw, arrays);
+  allocator_free_arrays(arrays, ARRAY_COUNT);
   allocator_free((*adamw)->blocks);
-  allocator_free((*adamw)->first_moments);
-  allocator_free((*adamw)->second_moments);
   allocator_free(*adamw);
   *adamw = NULL;
 }
