@@ -14,59 +14,71 @@
 */
 
 /**
- * @file adamw_state.h
- * @brief What the state of a block holds between its steps.
- *
- * adamw_step.c reads and changes it. Only the library's own files see it, and the tests that
- * look at the moments.
+ * @file state.h
+ * @brief What an optimizer keeps from one step to the next.
  */
 
-#ifndef ADAMW_STATE_H
-#define ADAMW_STATE_H
+#ifndef STATE_H
+#define STATE_H
 
-#include <stdint.h>
+#include <stddef.h>
+#include <parameter.h>
 #include "../include/adamw.h"
 
 /**
- * The state of one block of parameters between its steps. It owns both moments.
+ * The optimizer of one model. It owns its arrays, and the arrays in the blocks belong to the model.
  */
-struct adamw_state {
+struct adamw {
 
   /**
-   * The number of parameters in the block.
+   * A copy of the list of the parameters, which was checked at the start.
    *
-   * @var int parameter_count.
+   * @var struct parameter_block *blocks.
    */
-  int parameter_count;
+  struct parameter_block *blocks;
 
   /**
-   * The settings, which were checked when the state was created.
+   * How many blocks it has.
+   *
+   * @var size_t block_count.
+   */
+  size_t block_count;
+
+  /**
+   * How many values all blocks have together.
+   *
+   * @var size_t value_count.
+   */
+  size_t value_count;
+
+  /**
+   * The settings, which were checked.
    *
    * @var struct adamw_settings settings.
    */
   struct adamw_settings settings;
 
   /**
-   * The number of steps so far.
+   * How many steps there were.
    *
-   * @var int64_t step_count.
+   * @var size_t step_count.
    */
-  int64_t step_count;
+  size_t step_count;
 
   /**
-   * The first moment of every parameter: the moving average of its gradient.
+   * The first moment of each parameter, block after block: the moving average of its gradient.
    *
-   * @var double *first_moment.
+   * @var double *first_moments.
    */
-  double *first_moment;
+  double *first_moments;
 
   /**
-   * The second moment of every parameter: the moving average of its squared
+   * The second moment of each parameter, in the same order: the moving average of its squared
    * gradient.
    *
-   * @var double *second_moment.
+   * @var double *second_moments.
    */
-  double *second_moment;
+  double *second_moments;
 };
 
-#endif // ADAMW_STATE_H
+#endif // STATE_H
