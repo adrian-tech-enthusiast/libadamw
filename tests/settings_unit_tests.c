@@ -23,7 +23,6 @@
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include <stdlib.h>
 #include <test.h>
 #include "../include/adamw.h"
 #include "settings_unit_tests.h"
@@ -59,10 +58,10 @@ struct settings_case {
 /**
  * Check each limit of the settings, and the first number behind it.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_limits(void) {
+static size_t check_limits(void) {
   double above_largest_rate = nextafter(ADAMW_LARGEST_LEARNING_RATE, INFINITY);
   double below_smallest_epsilon = nextafter(ADAMW_SMALLEST_EPSILON, 0.0);
   double below_one = nextafter(1.0, 0.0);
@@ -102,28 +101,28 @@ static int check_limits(void) {
     {"an epsilon that is not a number is refused", {0.1, 0.01, 0.9, 0.999, NAN}, ADAMW_BAD_EPSILON},
     {"settings of nothing but zeros are refused", {0.0, 0.0, 0.0, 0.0, 0.0}, ADAMW_BAD_EPSILON},
   };
-  int failures = 0;
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     enum adamw_status status = adamw_check_settings(&cases[i].settings);
-    failures += unit_test_report("adamw_check_settings()", status == cases[i].expected, cases[i].name);
+    failures += unit_test_report("adamw_check_settings()", cases[i].name, status == cases[i].expected);
   }
   enum adamw_status status = adamw_check_settings(NULL);
-  return failures + unit_test_report("adamw_check_settings()", status == ADAMW_BAD_ARGUMENT, "missing settings are refused");
+  return failures + unit_test_report("adamw_check_settings()", "missing settings are refused", status == ADAMW_BAD_ARGUMENT);
 }
 
 /**
  * Check the settings that a program begins with.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_default_settings(void) {
+static size_t check_default_settings(void) {
   struct adamw_settings settings = adamw_default_settings();
   const double values[] = {settings.learning_rate, settings.weight_decay, settings.beta1, settings.beta2, settings.epsilon};
   static const double expected[] = {0.001, 0.01, 0.9, 0.999, 1e-8};
-  int failures = unit_test_identical("the learning rate, the weight decay, both betas and epsilon at the start", values, expected, 5);
+  size_t failures = unit_test_identical("the learning rate, the weight decay, both betas and epsilon at the start", values, expected, 5);
   enum adamw_status status = adamw_check_settings(&settings);
-  return failures + unit_test_report("adamw_default_settings()", status == ADAMW_OK, "gives settings that are taken");
+  return failures + unit_test_report("adamw_default_settings()", "gives settings that are taken", status == ADAMW_OK);
 }
 
 /**
@@ -132,10 +131,10 @@ static int check_default_settings(void) {
  *
  * With beta1 and beta2 of 0, a step moves a parameter by the learning rate, but for epsilon.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_new_learning_rate(void) {
+static size_t check_new_learning_rate(void) {
   const struct adamw_settings settings = {.learning_rate = 0.5, .weight_decay = 0.0, .beta1 = 0.0, .beta2 = 0.0, .epsilon = 1e-20};
   struct test_model model;
   fill_model(&model);
@@ -144,43 +143,43 @@ static int check_new_learning_rate(void) {
   const struct model_moments before = read_moments(adamw);
   enum adamw_status status = adamw_set_learning_rate(adamw, 0.25);
   const struct model_moments after = read_moments(adamw);
-  int failures = unit_test_report("adamw_set_learning_rate()", status == ADAMW_OK && after.settings.learning_rate == 0.25, "takes a new learning rate");
+  size_t failures = unit_test_report("adamw_set_learning_rate()", "takes a new learning rate", status == ADAMW_OK && after.settings.learning_rate == 0.25);
   bool are_moments_kept = are_same_moments(&before, &after);
-  failures += unit_test_report("adamw_set_learning_rate()", are_moments_kept, "keeps the moments and the number of steps");
+  failures += unit_test_report("adamw_set_learning_rate()", "keeps the moments and the number of steps", are_moments_kept);
   status = adamw_step(adamw, NULL);
   adamw_destroy(&adamw);
   static const double expected[MODEL_VALUES] = {0.25, -2.75, 1.25, 3.75};
-  failures += unit_test_report("adamw_step()", first_status == ADAMW_OK && status == ADAMW_OK, "takes a step with each learning rate");
+  failures += unit_test_report("adamw_step()", "takes a step with each learning rate", first_status == ADAMW_OK && status == ADAMW_OK);
   return failures + unit_test_identical("a step of 0.5 and one of 0.25", model.values, expected, MODEL_VALUES);
 }
 
 /**
  * Check the learning rates that an optimizer refuses, and that it keeps the old one then.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_refused_learning_rates(void) {
+static size_t check_refused_learning_rates(void) {
   struct test_model model;
   fill_model(&model);
   const struct adamw_settings settings = usual_settings();
   struct adamw *adamw = create_optimizer(model.blocks, MODEL_BLOCKS, &settings);
   enum adamw_status status = adamw_set_learning_rate(adamw, -0.1);
-  int failures = unit_test_report("adamw_set_learning_rate()", status == ADAMW_BAD_LEARNING_RATE, "refuses a negative learning rate");
+  size_t failures = unit_test_report("adamw_set_learning_rate()", "refuses a negative learning rate", status == ADAMW_BAD_LEARNING_RATE);
   status = adamw_set_learning_rate(adamw, 100.0);
-  failures += unit_test_report("adamw_set_learning_rate()", status == ADAMW_BAD_WEIGHT_DECAY, "refuses one whose product with the weight decay is 1");
+  failures += unit_test_report("adamw_set_learning_rate()", "refuses one whose product with the weight decay is 1", status == ADAMW_BAD_WEIGHT_DECAY);
   const struct model_moments moments = read_moments(adamw);
-  failures += unit_test_report("adamw_set_learning_rate()", moments.settings.learning_rate == 0.1, "keeps the old one then");
+  failures += unit_test_report("adamw_set_learning_rate()", "keeps the old one then", moments.settings.learning_rate == 0.1);
   status = adamw_set_learning_rate(NULL, 0.1);
   adamw_destroy(&adamw);
-  return failures + unit_test_report("adamw_set_learning_rate()", status == ADAMW_BAD_ARGUMENT, "refuses to work without an optimizer");
+  return failures + unit_test_report("adamw_set_learning_rate()", "refuses to work without an optimizer", status == ADAMW_BAD_ARGUMENT);
 }
 
 /** {@inheritdoc} */
-int run_settings_unit_tests(void) {
-  int failures = check_default_settings();
+size_t run_settings_unit_tests(void) {
+  size_t failures = check_default_settings();
   failures += check_limits();
   failures += check_new_learning_rate();
   failures += check_refused_learning_rates();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

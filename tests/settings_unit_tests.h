@@ -22,13 +22,15 @@
 #ifndef SETTINGS_UNIT_TESTS_H
 #define SETTINGS_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests of the settings: adamw_default_settings(), adamw_check_settings() and
  *   adamw_set_learning_rate().
  *
- * @return int
- *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_settings_unit_tests(void);
+size_t run_settings_unit_tests(void);
 
 #endif // SETTINGS_UNIT_TESTS_H

@@ -24,7 +24,6 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <num.h>
 #include <test.h>
 #include "../include/adamw.h"
@@ -87,7 +86,7 @@ static struct adamw* create_stepped_optimizer(struct test_model *model) {
   struct adamw *adamw = create_optimizer(model->blocks, MODEL_BLOCKS, &settings);
   enum adamw_status status = adamw_step(adamw, NULL);
   if (status != ADAMW_OK) {
-    (void)unit_test_report("adamw_step()", 0, "takes a first step for the test"); // The caller counts it: it gets none.
+    (void)unit_test_report("adamw_step()", "takes a first step for the test", false); // The caller counts it: it gets none.
     adamw_destroy(&adamw);
   }
   fill_model(model);
@@ -141,10 +140,10 @@ static bool is_error_empty(const struct adamw_error *error) {
  * @param const struct value_case *value_case
  *   The value.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_refused_step(const char *name, size_t place, bool is_in_gradient, const struct value_case *value_case) {
+static size_t check_refused_step(const char *name, size_t place, bool is_in_gradient, const struct value_case *value_case) {
   struct test_model model;
   struct test_model untouched_model;
   struct adamw *adamw = create_stepped_optimizer(&model);
@@ -160,14 +159,14 @@ static int check_refused_step(const char *name, size_t place, bool is_in_gradien
   const struct model_moments untouched_moments = read_moments(untouched_adamw);
   bool are_moments_kept = are_same_moments(&moments, &untouched_moments);
   bool are_values_kept = unit_test_are_same_numbers(model.values, untouched_model.values, MODEL_VALUES);
-  int failures = unit_test_report(name, status == value_case->expected && is_right, "the step is refused, and says which value it was");
-  failures += unit_test_report(name, are_moments_kept && are_values_kept, "neither the parameters nor the optimizer changed");
+  size_t failures = unit_test_report(name, "the step is refused, and says which value it was", status == value_case->expected && is_right);
+  failures += unit_test_report(name, "neither the parameters nor the optimizer changed", are_moments_kept && are_values_kept);
   status = adamw_step(adamw, NULL);
   enum adamw_status untouched_status = adamw_step(untouched_adamw, NULL);
   adamw_destroy(&adamw);
   adamw_destroy(&untouched_adamw);
   bool is_same_step = unit_test_are_same_numbers(model.values, untouched_model.values, MODEL_VALUES);
-  return failures + unit_test_report(name, status == ADAMW_OK && untouched_status == ADAMW_OK && is_same_step, "the next step goes on as if the refused one had never been there");
+  return failures + unit_test_report(name, "the next step goes on as if the refused one had never been there", status == ADAMW_OK && untouched_status == ADAMW_OK && is_same_step);
 }
 
 /**
@@ -182,10 +181,10 @@ static int check_refused_step(const char *name, size_t place, bool is_in_gradien
  * @param const struct value_case *value_case
  *   The value.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_accepted_step(const char *name, size_t place, bool is_in_gradient, const struct value_case *value_case) {
+static size_t check_accepted_step(const char *name, size_t place, bool is_in_gradient, const struct value_case *value_case) {
   struct test_model model;
   struct adamw *adamw = create_stepped_optimizer(&model);
   double *values = is_in_gradient ? model.gradient : model.values;
@@ -196,9 +195,9 @@ static int check_accepted_step(const char *name, size_t place, bool is_in_gradie
   adamw_destroy(&adamw);
   bool are_moments_finite = num_are_finite(moments.first, MODEL_VALUES) && num_are_finite(moments.second, MODEL_VALUES);
   bool are_values_finite = num_are_finite(model.values, MODEL_VALUES);
-  int failures = unit_test_report(name, are_moments_finite && are_values_finite, "every number after the step is finite");
+  size_t failures = unit_test_report(name, "every number after the step is finite", are_moments_finite && are_values_finite);
   bool is_empty = is_error_empty(&error);
-  return failures + unit_test_report(name, status == ADAMW_OK && moments.step_count == 2 && is_empty, "the step is taken, and names no value");
+  return failures + unit_test_report(name, "the step is taken, and names no value", status == ADAMW_OK && moments.step_count == 2 && is_empty);
 }
 
 /**
@@ -211,11 +210,11 @@ static int check_accepted_step(const char *name, size_t place, bool is_in_gradie
  * @param bool is_in_gradient
  *   Whether they are values of the gradient, or parameters.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_values(const struct value_case *cases, size_t case_count, bool is_in_gradient) {
-  int failures = 0;
+static size_t check_values(const struct value_case *cases, size_t case_count, bool is_in_gradient) {
+  size_t failures = 0;
   for (size_t i = 0; i < case_count * MODEL_VALUES; i++) {
     const struct value_case *value_case = &cases[i / MODEL_VALUES];
     size_t place = i % MODEL_VALUES;
@@ -231,10 +230,10 @@ static int check_values(const struct value_case *cases, size_t case_count, bool 
  * Check which gradients and which parameters a step takes: each limit, and the first number behind
  * it.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_limits(void) {
+static size_t check_limits(void) {
   double above_largest = nextafter(ADAMW_LARGEST_GRADIENT, INFINITY);
   const struct value_case gradients[] = {
     {"the largest one", ADAMW_LARGEST_GRADIENT, ADAMW_OK},
@@ -253,17 +252,17 @@ static int check_limits(void) {
     {"minus infinity", -INFINITY, ADAMW_NOT_FINITE},
     {"not a number", NAN, ADAMW_NOT_FINITE},
   };
-  int failures = check_values(gradients, sizeof(gradients) / sizeof(gradients[0]), true);
+  size_t failures = check_values(gradients, sizeof(gradients) / sizeof(gradients[0]), true);
   return failures + check_values(parameters, sizeof(parameters) / sizeof(parameters[0]), false);
 }
 
 /**
  * Check what a step says about two wrong values, and without an optimizer.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_errors(void) {
+static size_t check_errors(void) {
   struct test_model model;
   struct adamw *adamw = create_stepped_optimizer(&model);
   model.values[1] = INFINITY;
@@ -271,23 +270,24 @@ static int check_errors(void) {
   struct adamw_error error = {.block = 99, .place = 99, .is_in_gradient = true, .value = 99.0};
   enum adamw_status status = adamw_step(adamw, &error);
   bool is_right = is_error_right(&error, 1, false, INFINITY);
-  int failures = unit_test_report("two wrong values", status == ADAMW_NOT_FINITE && is_right, "the step names the one in the first block");
+  size_t failures = unit_test_report("two wrong values", "the step names the one in the first block", status == ADAMW_NOT_FINITE && is_right);
   adamw_destroy(&adamw);
   status = adamw_step(NULL, &error);
   bool is_empty = is_error_empty(&error);
-  failures += unit_test_report("adamw_step()", status == ADAMW_BAD_ARGUMENT && is_empty, "refuses to work without an optimizer, and names no value");
+  failures += unit_test_report("adamw_step()", "refuses to work without an optimizer, and names no value", status == ADAMW_BAD_ARGUMENT && is_empty);
   status = adamw_step(NULL, NULL);
-  return failures + unit_test_report("adamw_step()", status == ADAMW_BAD_ARGUMENT, "refuses to work without an optimizer and a place for the error");
+  return failures + unit_test_report("adamw_step()", "refuses to work without an optimizer and a place for the error", status == ADAMW_BAD_ARGUMENT);
 }
 
 /**
  * Check a block whose length no vector of the processor divides: a wrong number at its last place
  * is seen, in the parameters and in the gradient.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_long_block(void) {
+static size_t check_long_block(void) {
+  struct unit_test_tolerance tolerance = unit_test_within(1e-14);
   const struct adamw_settings settings = usual_settings();
   double parameters[LONG_BLOCK_SIZE];
   double gradient[LONG_BLOCK_SIZE];
@@ -304,26 +304,26 @@ static int check_long_block(void) {
   struct adamw_error error;
   gradient[LONG_BLOCK_SIZE - 1] = INFINITY;
   enum adamw_status status = adamw_step(adamw, &error);
-  int failures = unit_test_report("a block of 19 parameters", status == ADAMW_NOT_FINITE && error.place == LONG_BLOCK_SIZE - 1, "refuses an infinite last value of the gradient");
+  size_t failures = unit_test_report("a block of 19 parameters", "refuses an infinite last value of the gradient", status == ADAMW_NOT_FINITE && error.place == LONG_BLOCK_SIZE - 1);
   gradient[LONG_BLOCK_SIZE - 1] = 0.5;
   parameters[LONG_BLOCK_SIZE - 1] = NAN;
   status = adamw_step(adamw, &error);
-  failures += unit_test_report("a block of 19 parameters", status == ADAMW_NOT_FINITE && error.place == LONG_BLOCK_SIZE - 1, "refuses a last parameter that is not a number");
+  failures += unit_test_report("a block of 19 parameters", "refuses a last parameter that is not a number", status == ADAMW_NOT_FINITE && error.place == LONG_BLOCK_SIZE - 1);
   parameters[LONG_BLOCK_SIZE - 1] = 1.0;
   status = adamw_step(adamw, NULL);
   adamw_destroy(&adamw);
-  failures += unit_test_report("a block of 19 parameters", status == ADAMW_OK, "takes a step that is right");
-  return failures + unit_test_array("a block of 19 parameters after its first step", parameters, expected, LONG_BLOCK_SIZE, 1e-14);
+  failures += unit_test_report("a block of 19 parameters", "takes a step that is right", status == ADAMW_OK);
+  return failures + unit_test_close_array("a block of 19 parameters after its first step", tolerance, parameters, expected, LONG_BLOCK_SIZE);
 }
 
 /**
  * Check a long run at every limit at once: the largest learning rate, the largest parameters, and
  * the largest gradients, which push away from 0, to 0, and to and fro.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_long_run(void) {
+static size_t check_long_run(void) {
   struct adamw_settings settings = adamw_default_settings();
   settings.learning_rate = ADAMW_LARGEST_LEARNING_RATE;
   settings.weight_decay = 0.0;
@@ -344,8 +344,8 @@ static int check_long_run(void) {
   adamw_destroy(&adamw);
   bool are_moments_finite = num_are_finite(moments.first, MODEL_VALUES) && num_are_finite(moments.second, MODEL_VALUES);
   bool are_values_finite = num_are_finite(model.values, MODEL_VALUES);
-  int failures = unit_test_report("adamw_step()", taken_count == LONG_RUN && are_moments_finite, "takes every step of a long run at the limits");
-  return failures + unit_test_report("adamw_step()", are_values_finite, "leaves every parameter finite behind this run");
+  size_t failures = unit_test_report("adamw_step()", "takes every step of a long run at the limits", taken_count == LONG_RUN && are_moments_finite);
+  return failures + unit_test_report("adamw_step()", "leaves every parameter finite behind this run", are_values_finite);
 }
 
 /**
@@ -354,10 +354,11 @@ static int check_long_run(void) {
  * The gradients are those that reach it. Each one is beta2 / beta1 times the one before it, up to
  * the largest one at the last step.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_largest_move(void) {
+static size_t check_largest_move(void) {
+  struct unit_test_tolerance tolerance = unit_test_within(1e-4);
   struct adamw_settings settings = adamw_default_settings();
   settings.learning_rate = 1.0;
   settings.weight_decay = 0.0;
@@ -377,16 +378,16 @@ static int check_largest_move(void) {
     largest_move = fmax(largest_move, move);
   }
   adamw_destroy(&adamw);
-  int failures = unit_test_report("adamw_step()", taken_count == LONG_RUN, "takes every step to the largest move");
-  return failures + unit_test_value("the largest move for a learning rate of 1", largest_move, 7.2703, 1e-4);
+  size_t failures = unit_test_report("adamw_step()", "takes every step to the largest move", taken_count == LONG_RUN);
+  return failures + unit_test_close_value("the largest move for a learning rate of 1", tolerance, largest_move, 7.2703);
 }
 
 /** {@inheritdoc} */
-int run_step_limits_unit_tests(void) {
-  int failures = check_limits();
+size_t run_step_limits_unit_tests(void) {
+  size_t failures = check_limits();
   failures += check_errors();
   failures += check_long_block();
   failures += check_long_run();
   failures += check_largest_move();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

@@ -22,7 +22,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <test.h>
 #include "../include/adamw.h"
 #include "adamw_reference.h"
@@ -107,13 +106,14 @@ static const struct known_step known_steps[] = {
  * @param const double *expected
  *   The right ones.
  *
- * @return int
+ * @return size_t
  *   0 when they agree, otherwise 1.
  */
-static int check_known_numbers(const char *step_name, const char *array_name, const double *values, const double *expected) {
+static size_t check_known_numbers(const char *step_name, const char *array_name, const double *values, const double *expected) {
+  struct unit_test_tolerance tolerance = unit_test_within(TOLERANCE);
   char name[NAME_SIZE];
   (void)snprintf(name, sizeof(name), "%s: %s", step_name, array_name); // The room fits every name.
-  return unit_test_array(name, values, expected, 2, TOLERANCE);
+  return unit_test_close_array(name, tolerance, values, expected, 2);
 }
 
 /**
@@ -129,36 +129,36 @@ static int check_known_numbers(const char *step_name, const char *array_name, co
  * @param const struct known_step *step
  *   The step.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_known_step(const char *name, struct adamw *adamw, struct test_model *model, const struct known_step *step) {
+static size_t check_known_step(const char *name, struct adamw *adamw, struct test_model *model, const struct known_step *step) {
   model->gradient[0] = step->gradient[0];
   model->gradient[1] = step->gradient[1];
   enum adamw_status status = adamw_step(adamw, NULL);
   const struct model_moments moments = read_moments(adamw);
-  int failures = unit_test_report(name, status == ADAMW_OK, "is taken");
+  size_t failures = unit_test_report(name, "is taken", status == ADAMW_OK);
   failures += check_known_numbers(name, "the parameters", model->values, step->parameters);
   failures += check_known_numbers(name, "the first moments", moments.first, step->first_moment);
   failures += check_known_numbers(name, "the second moments", moments.second, step->second_moment);
   bool is_other_block_kept = (model->values[2] == 0.5 && model->values[3] == 3.0);
-  return failures + unit_test_report(name, is_other_block_kept, "leaves the block without a gradient as it was");
+  return failures + unit_test_report(name, "leaves the block without a gradient as it was", is_other_block_kept);
 }
 
 /**
  * Check every known step.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_known_steps(void) {
+static size_t check_known_steps(void) {
   const struct adamw_settings settings = usual_settings();
   struct test_model model;
   fill_model(&model);
   model.gradient[2] = 0.0;
   model.gradient[3] = 0.0;
   struct adamw *adamw = create_optimizer(model.blocks, MODEL_BLOCKS, &settings);
-  int failures = 0;
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(known_steps) / sizeof(known_steps[0]); i++) {
     char name[STEP_NAME_SIZE];
     (void)snprintf(name, sizeof(name), "known step %zu", i + 1); // The room fits every name.
@@ -194,10 +194,11 @@ static void write_gradient(double step, double *gradient_out) {
  * @param const struct adamw_settings *settings
  *   The settings.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_against_reference(const char *name, const struct adamw_settings *settings) {
+static size_t check_against_reference(const char *name, const struct adamw_settings *settings) {
+  struct unit_test_tolerance tolerance = unit_test_within(REFERENCE_TOLERANCE);
   struct adamw_reference references[2] = {{.settings = *settings}, {.settings = *settings}};
   references[1].settings.weight_decay = 0.0;
   double values[2][REFERENCE_SIZE] = {{1.0, -2.0, 0.5, 10.0, 0.0}, {-3.0, 0.25, 7.0, 0.0, 1.0}};
@@ -216,22 +217,23 @@ static int check_against_reference(const char *name, const struct adamw_settings
     adamw_reference_step(&references[1], expected[1], gradients[1]);
   }
   adamw_destroy(&adamw);
-  int failures = unit_test_report(name, taken_count == REFERENCE_STEPS, "every step of the reference is taken");
+  size_t failures = unit_test_report(name, "every step of the reference is taken", taken_count == REFERENCE_STEPS);
   char line[NAME_SIZE];
   (void)snprintf(line, sizeof(line), "%s: the first block after 300 steps, as the reference has it", name); // The room fits every name.
-  failures += unit_test_array(line, values[0], expected[0], REFERENCE_SIZE, REFERENCE_TOLERANCE);
+  failures += unit_test_close_array(line, tolerance, values[0], expected[0], REFERENCE_SIZE);
   (void)snprintf(line, sizeof(line), "%s: the block without a weight decay, as the reference has it", name); // The room fits every name.
-  return failures + unit_test_array(line, values[1], expected[1], REFERENCE_SIZE, REFERENCE_TOLERANCE);
+  return failures + unit_test_close_array(line, tolerance, values[1], expected[1], REFERENCE_SIZE);
 }
 
 /**
  * Check two steps without a gradient: only the weight decay moves the parameters, and only those of
  * the block that it is for.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_no_gradient(void) {
+static size_t check_no_gradient(void) {
+  struct unit_test_tolerance tolerance = unit_test_within(TOLERANCE);
   const struct adamw_settings settings = usual_settings();
   struct test_model model;
   fill_model(&model);
@@ -244,8 +246,8 @@ static int check_no_gradient(void) {
   adamw_destroy(&adamw);
   static const double decayed[] = {0.998001, -1.996002};
   static const double unchanged[] = {0.5, 3.0};
-  int failures = unit_test_report("two steps without a gradient", first_status == ADAMW_OK && status == ADAMW_OK, "are taken");
-  failures += unit_test_array("only the weight decay moves a parameter without a gradient", model.values, decayed, 2, TOLERANCE);
+  size_t failures = unit_test_report("two steps without a gradient", "are taken", first_status == ADAMW_OK && status == ADAMW_OK);
+  failures += unit_test_close_array("only the weight decay moves a parameter without a gradient", tolerance, model.values, decayed, 2);
   return failures + unit_test_identical("nothing moves a parameter without a gradient and a decay", &model.values[2], unchanged, 2);
 }
 
@@ -257,10 +259,10 @@ static int check_no_gradient(void) {
  * the large gradient. From 2^52, a double can take 0.5 away. From 2^53 it can't: the step would get
  * lost, and 2^52 would come out.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_order_of_decay(void) {
+static size_t check_order_of_decay(void) {
   struct adamw_settings settings = usual_settings();
   settings.learning_rate = 0.5;
   settings.weight_decay = 1.0;
@@ -270,17 +272,18 @@ static int check_order_of_decay(void) {
   struct adamw *adamw = create_optimizer(&block, 1, &settings);
   enum adamw_status status = adamw_step(adamw, NULL);
   adamw_destroy(&adamw);
-  int failures = unit_test_report("adamw_step()", status == ADAMW_OK, "takes the step from 2^53");
-  return failures + unit_test_value("the step is taken from the parameter that has decayed", parameter, 4503599627370495.5, 0.0);
+  size_t failures = unit_test_report("adamw_step()", "takes the step from 2^53", status == ADAMW_OK);
+  return failures + unit_test_value("the step is taken from the parameter that has decayed", parameter, 4503599627370495.5);
 }
 
 /**
  * Check a learning rate of 0: the moments take the gradient, and no parameter moves.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_learning_rate_of_zero(void) {
+static size_t check_learning_rate_of_zero(void) {
+  struct unit_test_tolerance tolerance = unit_test_within(TOLERANCE);
   struct adamw_settings settings = usual_settings();
   settings.learning_rate = 0.0;
   struct test_model model;
@@ -291,19 +294,20 @@ static int check_learning_rate_of_zero(void) {
   adamw_destroy(&adamw);
   static const double values[MODEL_VALUES] = {1.0, -2.0, 0.5, 3.0};
   static const double first_moments[MODEL_VALUES] = {0.05, 0.2, -0.025, -0.1};
-  int failures = unit_test_report("a step with a learning rate of 0", status == ADAMW_OK && moments.step_count == 1, "is taken");
+  size_t failures = unit_test_report("a step with a learning rate of 0", "is taken", status == ADAMW_OK && moments.step_count == 1);
   failures += unit_test_identical("the parameters after a step with a learning rate of 0", model.values, values, MODEL_VALUES);
-  return failures + unit_test_array("the first moments after a step with a learning rate of 0", moments.first, first_moments, MODEL_VALUES, TOLERANCE);
+  return failures + unit_test_close_array("the first moments after a step with a learning rate of 0", tolerance, moments.first, first_moments, MODEL_VALUES);
 }
 
 /**
  * Check blocks of one parameter, that the step ends there, and that a parameter that isn't in the
  * list stays.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_one_parameter(void) {
+static size_t check_one_parameter(void) {
+  struct unit_test_tolerance tolerance = unit_test_within(TOLERANCE);
   const struct adamw_settings settings = usual_settings();
   double parameters[] = {1.0, -2.0, 1.0};
   double gradient[] = {0.5, 2.0, 0.5};
@@ -312,20 +316,20 @@ static int check_one_parameter(void) {
   enum adamw_status status = adamw_step(adamw, NULL);
   adamw_destroy(&adamw);
   const double expected[] = {known_steps[0].parameters[0], -2.0, known_steps[0].parameters[0]};
-  int failures = unit_test_report("adamw_step()", status == ADAMW_OK, "steps blocks of one parameter");
-  return failures + unit_test_array("two blocks of one parameter, and the one between them", parameters, expected, 3, TOLERANCE);
+  size_t failures = unit_test_report("adamw_step()", "steps blocks of one parameter", status == ADAMW_OK);
+  return failures + unit_test_close_array("two blocks of one parameter, and the one between them", tolerance, parameters, expected, 3);
 }
 
 /** {@inheritdoc} */
-int run_step_unit_tests(void) {
+size_t run_step_unit_tests(void) {
   const struct adamw_settings settings = usual_settings();
   static const struct adamw_settings other_settings = {.learning_rate = 0.05, .weight_decay = 0.1, .beta1 = 0.8, .beta2 = 0.95, .epsilon = 1e-3};
-  int failures = check_known_steps();
+  size_t failures = check_known_steps();
   failures += check_against_reference("the usual settings", &settings);
   failures += check_against_reference("other betas and another epsilon", &other_settings);
   failures += check_no_gradient();
   failures += check_order_of_decay();
   failures += check_learning_rate_of_zero();
   failures += check_one_parameter();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }

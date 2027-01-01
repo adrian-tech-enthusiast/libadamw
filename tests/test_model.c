@@ -58,7 +58,7 @@ struct adamw* create_optimizer(const struct parameter_block *blocks, size_t bloc
   struct adamw *adamw = NULL;
   enum adamw_status status = adamw_create(blocks, block_count, settings, &adamw);
   if (status != ADAMW_OK) {
-    (void)unit_test_report("adamw_create()", 0, "gives an optimizer for the test"); // The caller counts it: it gets none.
+    (void)unit_test_report("adamw_create()", "gives an optimizer for the test", false); // The caller counts it: it gets none.
   }
   return adamw;
 }

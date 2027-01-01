@@ -21,12 +21,14 @@
 #ifndef LIFE_UNIT_TESTS_H
 #define LIFE_UNIT_TESTS_H
 
+#include <stddef.h>
+
 /**
  * Run the unit tests of adamw_create(), adamw_reset() and adamw_destroy().
  *
- * @return int
- *   EXIT_SUCCESS when every check passed, otherwise EXIT_FAILURE.
+ * @return size_t
+ *   The number of failed checks.
  */
-int run_life_unit_tests(void);
+size_t run_life_unit_tests(void);
 
 #endif // LIFE_UNIT_TESTS_H

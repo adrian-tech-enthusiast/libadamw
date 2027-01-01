@@ -23,7 +23,6 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include <stdlib.h>
 #include <test.h>
 #include "../include/adamw.h"
 #include "snapshot_unit_tests.h"
@@ -97,10 +96,10 @@ static size_t take_steps(struct adamw *adamw, struct test_model *model) {
  * Check a training that is stopped, and goes on with another optimizer: it ends with the same bits
  * as one that never stopped.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_training_that_goes_on(void) {
+static size_t check_training_that_goes_on(void) {
   const struct adamw_settings settings = {.learning_rate = 0.05, .weight_decay = 0.1, .beta1 = 0.8, .beta2 = 0.95, .epsilon = 1e-3};
   const struct adamw_settings default_settings = adamw_default_settings();
   struct test_model model;
@@ -114,11 +113,11 @@ static int check_training_that_goes_on(void) {
   struct snapshot_arrays arrays;
   struct adamw_snapshot snapshot = make_snapshot(&arrays);
   enum adamw_status status = adamw_take_snapshot(adamw, &snapshot);
-  int failures = unit_test_report("adamw_take_snapshot()", status == ADAMW_OK && snapshot.step_count == STEPS, "takes a snapshot after 5 steps");
+  size_t failures = unit_test_report("adamw_take_snapshot()", "takes a snapshot after 5 steps", status == ADAMW_OK && snapshot.step_count == STEPS);
   adamw_destroy(&adamw);
   adamw = create_optimizer(model.blocks, MODEL_BLOCKS, &default_settings);
   status = adamw_restore_snapshot(adamw, &snapshot);
-  failures += unit_test_report("adamw_restore_snapshot()", status == ADAMW_OK, "puts it into another optimizer");
+  failures += unit_test_report("adamw_restore_snapshot()", "puts it into another optimizer", status == ADAMW_OK);
   taken_count += take_steps(adamw, &model);
   taken_count += take_steps(expected_adamw, &expected_model);
   const struct model_moments moments = read_moments(adamw);
@@ -126,17 +125,17 @@ static int check_training_that_goes_on(void) {
   adamw_destroy(&adamw);
   adamw_destroy(&expected_adamw);
   bool are_moments_same = are_same_moments(&moments, &expected_moments);
-  failures += unit_test_report("a training that goes on from a snapshot", taken_count == (size_t)4 * STEPS && are_moments_same, "has the moments of one that never stopped");
+  failures += unit_test_report("a training that goes on from a snapshot", "has the moments of one that never stopped", taken_count == (size_t)4 * STEPS && are_moments_same);
   return failures + unit_test_identical("the parameters of a training that goes on from a snapshot", model.values, expected_model.values, MODEL_VALUES);
 }
 
 /**
  * Check what a snapshot holds: the moments of each block at their places, and the settings.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_contents(void) {
+static size_t check_contents(void) {
   struct test_model model;
   fill_model(&model);
   const struct adamw_settings settings = {.learning_rate = 0.05, .weight_decay = 0.1, .beta1 = 0.75, .beta2 = 0.5, .epsilon = 1e-3};
@@ -149,7 +148,7 @@ static int check_contents(void) {
   static const double expected[2 * MODEL_VALUES] = {0.125, 0.5, -0.0625, -0.25, 0.125, 2.0, 0.03125, 0.5};
   const double settings_values[] = {snapshot.settings.learning_rate, snapshot.settings.weight_decay, snapshot.settings.beta1, snapshot.settings.beta2, snapshot.settings.epsilon};
   static const double expected_settings[] = {0.05, 0.1, 0.75, 0.5, 1e-3};
-  int failures = unit_test_report("a snapshot after one step", step_status == ADAMW_OK && status == ADAMW_OK && snapshot.step_count == 1, "has the number of steps");
+  size_t failures = unit_test_report("a snapshot after one step", "has the number of steps", step_status == ADAMW_OK && status == ADAMW_OK && snapshot.step_count == 1);
   failures += unit_test_identical("the first and the second moments of a snapshot", arrays.values, expected, 2 * MODEL_VALUES);
   return failures + unit_test_identical("the settings of a snapshot", settings_values, expected_settings, 5);
 }
@@ -263,10 +262,10 @@ static void spoil_snapshot(struct adamw_snapshot *snapshot, enum call_mistake mi
  * @param const struct call_case *test
  *   The call.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_refused_call(const struct call_case *test) {
+static size_t check_refused_call(const struct call_case *test) {
   struct test_model model;
   fill_model(&model);
   const struct adamw_settings settings = adamw_default_settings();
@@ -282,23 +281,23 @@ static int check_refused_call(const struct call_case *test) {
   enum adamw_status take_status = adamw_take_snapshot(used_adamw, used_snapshot);
   bool are_arrays_kept = unit_test_are_same_numbers(arrays.values, arrays_before.values, 2 * MODEL_VALUES);
   bool is_rest_kept = (snapshot.step_count == 3 && snapshot.settings.learning_rate == 0.1);
-  int failures = unit_test_report("adamw_take_snapshot()", step_status == ADAMW_OK && take_status == test->expected, test->name);
-  failures += unit_test_report(test->name, are_arrays_kept && is_rest_kept, "the snapshot stays as it was");
+  size_t failures = unit_test_report("adamw_take_snapshot()", test->name, step_status == ADAMW_OK && take_status == test->expected);
+  failures += unit_test_report(test->name, "the snapshot stays as it was", are_arrays_kept && is_rest_kept);
   enum adamw_status restore_status = adamw_restore_snapshot(used_adamw, used_snapshot);
   const struct model_moments after = read_moments(adamw);
   adamw_destroy(&adamw);
   bool is_optimizer_kept = are_same_moments(&before, &after) && after.settings.learning_rate == 0.001;
-  failures += unit_test_report("adamw_restore_snapshot()", restore_status == test->expected, test->name);
-  return failures + unit_test_report(test->name, is_optimizer_kept, "the optimizer stays as it was");
+  failures += unit_test_report("adamw_restore_snapshot()", test->name, restore_status == test->expected);
+  return failures + unit_test_report(test->name, "the optimizer stays as it was", is_optimizer_kept);
 }
 
 /**
  * Check the calls that both functions refuse.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_refused_calls(void) {
+static size_t check_refused_calls(void) {
   static const struct call_case cases[] = {
     {"refuses to work without an optimizer", MISTAKE_NO_OPTIMIZER, ADAMW_BAD_ARGUMENT},
     {"refuses to work without a snapshot", MISTAKE_NO_SNAPSHOT, ADAMW_BAD_ARGUMENT},
@@ -309,7 +308,7 @@ static int check_refused_calls(void) {
     {"refuses one array for both moments", MISTAKE_SAME_ARRAY, ADAMW_BAD_ARGUMENT},
     {"refuses two arrays that share a value", MISTAKE_SHARED_VALUE, ADAMW_BAD_ARGUMENT},
   };
-  int failures = 0;
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     failures += check_refused_call(&cases[i]);
   }
@@ -363,10 +362,10 @@ struct number_case {
  * @param const struct number_case *test
  *   The case.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_numbers(const struct number_case *test) {
+static size_t check_numbers(const struct number_case *test) {
   struct test_model model;
   fill_model(&model);
   const struct adamw_settings settings = adamw_default_settings();
@@ -382,16 +381,16 @@ static int check_numbers(const struct number_case *test) {
   bool is_kept = are_same_moments(&before, &after);
   bool is_taken = (after.first[MODEL_VALUES - 1] == test->first_moment && after.second[MODEL_VALUES - 1] == test->second_moment && after.step_count == test->step_count);
   bool is_right = (test->expected == ADAMW_OK) ? is_taken : is_kept;
-  return unit_test_report("adamw_restore_snapshot()", status == test->expected && is_right, test->name);
+  return unit_test_report("adamw_restore_snapshot()", test->name, status == test->expected && is_right);
 }
 
 /**
  * Check which numbers a snapshot may have: each limit, and the first number behind it.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_all_numbers(void) {
+static size_t check_all_numbers(void) {
   double largest_first = 2.0 * ADAMW_LARGEST_GRADIENT;
   double above_largest_first = nextafter(largest_first, INFINITY);
   const struct number_case cases[] = {
@@ -414,7 +413,7 @@ static int check_all_numbers(void) {
     {"refuses one step more", 0.5, 0.25, MOST_STEPS + 1, ADAMW_WRONG_FORM},
     {"refuses the largest number of steps", 0.5, 0.25, SIZE_MAX, ADAMW_WRONG_FORM},
   };
-  int failures = 0;
+  size_t failures = 0;
   for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
     failures += check_numbers(&cases[i]);
   }
@@ -424,10 +423,10 @@ static int check_all_numbers(void) {
 /**
  * Check that the settings of a snapshot are looked at too.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_settings_of_snapshot(void) {
+static size_t check_settings_of_snapshot(void) {
   struct test_model model;
   fill_model(&model);
   const struct adamw_settings settings = adamw_default_settings();
@@ -438,7 +437,7 @@ static int check_settings_of_snapshot(void) {
   enum adamw_status status = adamw_restore_snapshot(adamw, &snapshot);
   const struct model_moments moments = read_moments(adamw);
   adamw_destroy(&adamw);
-  return unit_test_report("adamw_restore_snapshot()", status == ADAMW_BAD_BETA && moments.step_count == 0 && moments.settings.beta1 == 0.9, "refuses wrong settings, and keeps its own");
+  return unit_test_report("adamw_restore_snapshot()", "refuses wrong settings, and keeps its own", status == ADAMW_BAD_BETA && moments.step_count == 0 && moments.settings.beta1 == 0.9);
 }
 
 /**
@@ -446,10 +445,10 @@ static int check_settings_of_snapshot(void) {
  * it by, the largest learning rate and the smallest epsilon. It pushes the largest parameters away
  * from 0, and they stay finite.
  *
- * @return int
+ * @return size_t
  *   The number of failed checks.
  */
-static int check_largest_step(void) {
+static size_t check_largest_step(void) {
   double below_one = nextafter(1.0, 0.0);
   const struct adamw_settings settings = {.learning_rate = ADAMW_LARGEST_LEARNING_RATE, .weight_decay = 0.0, .beta1 = below_one, .beta2 = 0.0, .epsilon = ADAMW_SMALLEST_EPSILON};
   double largest_first = 2.0 * ADAMW_LARGEST_GRADIENT;
@@ -466,17 +465,17 @@ static int check_largest_step(void) {
   enum adamw_status status = adamw_step(adamw, NULL);
   adamw_destroy(&adamw);
   static const double expected[MODEL_VALUES] = {DBL_MAX, DBL_MAX, DBL_MAX, DBL_MAX};
-  int failures = unit_test_report("the largest step from a snapshot", restore_status == ADAMW_OK && status == ADAMW_OK, "is taken");
+  size_t failures = unit_test_report("the largest step from a snapshot", "is taken", restore_status == ADAMW_OK && status == ADAMW_OK);
   return failures + unit_test_identical("the largest parameters after the largest step from a snapshot", model.values, expected, MODEL_VALUES);
 }
 
 /** {@inheritdoc} */
-int run_snapshot_unit_tests(void) {
-  int failures = check_contents();
+size_t run_snapshot_unit_tests(void) {
+  size_t failures = check_contents();
   failures += check_training_that_goes_on();
   failures += check_refused_calls();
   failures += check_all_numbers();
   failures += check_settings_of_snapshot();
   failures += check_largest_step();
-  return (failures == 0) ? EXIT_SUCCESS : EXIT_FAILURE;
+  return failures;
 }
