@@ -249,8 +249,8 @@ enum adamw_status adamw_create(const struct parameter_block *blocks, size_t bloc
  * stay as they are.
  *
  * @param struct adamw **adamw
- *   The address of the pointer to the optimizer. Nothing happens for NULL, nor for a pointer that
- *   is NULL already.
+ *   The address of the pointer to the optimizer. NULL is allowed, and so is a pointer that is NULL:
+ *   nothing happens then.
  */
 void adamw_destroy(struct adamw **adamw);
 
@@ -278,8 +278,8 @@ void adamw_destroy(struct adamw **adamw);
  * @param struct adamw *adamw
  *   The optimizer.
  * @param struct adamw_error *error_out
- *   Receives which value was refused; NULL when nobody asks. Without a refused value, its places
- *   are SIZE_MAX and its value is NaN.
+ *   Receives which value was refused. It may be NULL. Without a refused value, its places are
+ *   SIZE_MAX and its value is NaN.
  *
  * @return enum adamw_status
  *   ADAMW_OK. ADAMW_BAD_ARGUMENT without an optimizer. ADAMW_NOT_FINITE when a parameter or a value

@@ -54,9 +54,9 @@ struct status_test {
  * Every status, and the numbers right before and behind them, which are none.
  */
 static const struct status_test status_tests[] = {
-  {"the sentence for ADAMW_OK", ADAMW_OK, "It is done."},
-  {"the sentence for ADAMW_BAD_ARGUMENT", ADAMW_BAD_ARGUMENT, "A pointer is NULL, or the two arrays of a snapshot share memory."},
-  {"the sentence for ADAMW_NO_MEMORY", ADAMW_NO_MEMORY, "There is no memory for the moments."},
+  {"the sentence for ADAMW_OK", ADAMW_OK, "It worked."},
+  {"the sentence for ADAMW_BAD_ARGUMENT", ADAMW_BAD_ARGUMENT, "The call is wrong: a pointer is NULL, or the two arrays of a snapshot share memory."},
+  {"the sentence for ADAMW_NO_MEMORY", ADAMW_NO_MEMORY, "There is not enough memory."},
   {"the sentence for ADAMW_BAD_LEARNING_RATE", ADAMW_BAD_LEARNING_RATE, "The learning rate is outside its limits."},
   {"the sentence for ADAMW_BAD_WEIGHT_DECAY", ADAMW_BAD_WEIGHT_DECAY, "The weight decay is negative, or too large for the learning rate."},
   {"the sentence for ADAMW_BAD_BETA", ADAMW_BAD_BETA, "A beta isn't at least 0 and below 1."},
@@ -65,8 +65,8 @@ static const struct status_test status_tests[] = {
   {"the sentence for ADAMW_NOT_FINITE", ADAMW_NOT_FINITE, "A number is NaN or infinite."},
   {"the sentence for ADAMW_TOO_LARGE", ADAMW_TOO_LARGE, "A value of the gradient is too large."},
   {"the sentence for ADAMW_WRONG_FORM", ADAMW_WRONG_FORM, "The snapshot doesn't fit the optimizer."},
-  {"the sentence for the number behind them", (enum adamw_status)(ADAMW_WRONG_FORM + 1), "This isn't a status of libadamw."},
-  {"the sentence for the number before them", (enum adamw_status)-1, "This isn't a status of libadamw."},
+  {"the sentence for the number behind them", (enum adamw_status)(ADAMW_WRONG_FORM + 1), "This number is no status of libadamw."},
+  {"the sentence for the number before them", (enum adamw_status)-1, "This number is no status of libadamw."},
 };
 
 /** {@inheritdoc} */

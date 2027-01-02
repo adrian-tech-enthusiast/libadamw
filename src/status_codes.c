@@ -24,11 +24,11 @@
 const char* adamw_status_text(enum adamw_status status) {
   switch (status) {
     case ADAMW_OK:
-      return "It is done.";
+      return "It worked.";
     case ADAMW_BAD_ARGUMENT:
-      return "A pointer is NULL, or the two arrays of a snapshot share memory.";
+      return "The call is wrong: a pointer is NULL, or the two arrays of a snapshot share memory.";
     case ADAMW_NO_MEMORY:
-      return "There is no memory for the moments.";
+      return "There is not enough memory.";
     case ADAMW_BAD_LEARNING_RATE:
       return "The learning rate is outside its limits.";
     case ADAMW_BAD_WEIGHT_DECAY:
@@ -46,6 +46,6 @@ const char* adamw_status_text(enum adamw_status status) {
     case ADAMW_WRONG_FORM:
       return "The snapshot doesn't fit the optimizer.";
     default:
-      return "This isn't a status of libadamw.";
+      return "This number is no status of libadamw.";
   }
 }
