@@ -39,7 +39,7 @@ enum adamw_status {
   ADAMW_BAD_ARGUMENT = 1,
 
   /**
-   * There is no memory for the moments.
+   * There is not enough memory.
    */
   ADAMW_NO_MEMORY = 2,
 

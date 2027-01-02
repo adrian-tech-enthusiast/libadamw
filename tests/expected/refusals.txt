@@ -1,12 +1,12 @@
-adamw_create() without a list: A pointer is NULL, or the two arrays of a snapshot share memory.
+adamw_create() without a list: The call is wrong: a pointer is NULL, or the two arrays of a snapshot share memory.
 adamw_create() with a list without blocks: The list of the parameters isn't complete.
 adamw_create() with an epsilon of 0: Epsilon is too small, or it isn't finite.
 adamw_create() with a beta1 of 1: A beta isn't at least 0 and below 1.
 adamw_create() with a weight decay that takes everything: The weight decay is negative, or too large for the learning rate.
 adamw_create() with a negative learning rate: The learning rate is outside its limits.
-adamw_create() without any memory: There is no memory for the moments.
-adamw_create() without memory for the last block: There is no memory for the moments.
-adamw_step() without an optimizer: A pointer is NULL, or the two arrays of a snapshot share memory.
+adamw_create() without any memory: There is not enough memory.
+adamw_create() without memory for the last block: There is not enough memory.
+adamw_step() without an optimizer: The call is wrong: a pointer is NULL, or the two arrays of a snapshot share memory.
 adamw_step() with a gradient above its limit: A value of the gradient is too large.
 adamw_step() with an infinite parameter: A number is NaN or infinite.
 adamw_take_snapshot() with too few values: The snapshot doesn't fit the optimizer.
